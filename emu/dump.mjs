@@ -1,0 +1,11 @@
+import fs from 'fs';
+const img = fs.readFileSync('/workspace/td3-re/fw/td3_1.3.7_app.bin');
+const BASE = 0x08002800;
+const rd = (a) => img.readUInt32LE(a - BASE);
+const args = process.argv.slice(2);
+const ptr = rd(parseInt(args[0], 16));
+const n = parseInt(args[1]);
+console.log(args[0], '->', ptr.toString(16));
+const out = [];
+for (let i = 0; i < n; i++) out.push(rd(ptr + i * 4).toString(16));
+for (let i = 0; i < out.length; i += 8) console.log(i.toString().padStart(2) + ': ' + out.slice(i, i + 8).join(' '));

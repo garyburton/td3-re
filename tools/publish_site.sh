@@ -1,0 +1,27 @@
+#!/bin/sh
+# Assemble the GitHub Pages site into build/site and force-push it to the gh-pages branch.
+# Usage: tools/publish_site.sh
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="garyburton/td3-re"
+REMOTE="https://github.com/$REPO.git"
+OUT="$ROOT/build/site"
+
+rm -rf "$OUT"
+mkdir -p "$OUT/emu" "$OUT/notes"
+cp "$ROOT/site/index.html" "$OUT/index.html"
+cp "$ROOT/site/notes/index.html" "$OUT/notes/index.html"
+cp "$ROOT/web/td3.html" "$OUT/emu/index.html"
+cp "$ROOT/web/td3emu.js" "$ROOT/web/snapshot.json" "$ROOT/web/stock.bin" "$ROOT/web/unicorn_arm.js" "$OUT/emu/"
+touch "$OUT/.nojekyll"
+
+SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
+cd "$OUT"
+git init -q -b gh-pages
+git config user.name "Gary Burton"
+git config user.email "garyburton@protonmail.com"
+git add -A
+git commit -q -m "Publish site from main@$SHA"
+git push -q -f "$REMOTE" gh-pages
+rm -rf "$OUT/.git"
+echo "pushed gh-pages ($SHA) to $REPO"

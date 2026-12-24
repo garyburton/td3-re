@@ -1,0 +1,789 @@
+== 0x80053e8
+080053e8 lsrs     r4, r2, #0x15
+080053ea movs     r0, #0
+080053ec lsls     r0, r1, #0x12
+080053ee movs     r0, #0
+080053f0 lsls     r0, r6, #0x11
+080053f2 movs     r0, #0
+080053f4 lsls     r4, r6, #0x11
+080053f6 movs     r0, #0
+080053f8 lsls     r0, r3, #0x10
+080053fa ldr      r0, [pc, #0]
+080053fc lsls     r0, r0, #0xf
+080053fe movs     r0, #0
+08005400 lsls     r0, r3, #0x15
+08005402 movs     r0, #0
+08005404 lsls     r0, r4, #0x10
+08005406 movs     r0, #0
+08005408 lsls     r0, r4, #0x15
+0800540a movs     r0, #0
+0800540c lsls     r4, r5, #0x10
+0800540e movs     r0, #0
+08005410 lsls     r0, r5, #0x15
+08005412 movs     r0, #0
+08005414 lsrs     r4, r7, #0x11
+08005416 movs     r0, #0
+08005418 lsls     r4, r4, #0xe
+0800541a movs     r0, #0
+0800541c lsls     r4, r2, #0xf
+0800541e movs     r0, #0
+08005420 lsls     r0, r5, #0x10
+08005422 movs     r0, #0
+08005424 lsls     r4, r0, #0xf
+08005426 movs     r0, #0
+08005428 lsls     r4, r6, #0x13
+0800542a movs     r0, #0
+0800542c lsrs     r4, r1, #0x16
+0800542e movs     r0, #0
+08005430 lsls     r0, r3, #0x10
+08005432 movs     r0, #0
+08005434 lsls     r4, r0, #0x11
+08005436 movs     r0, #0
+08005438 lsls     r0, r0, #0x12
+0800543a movs     r0, #0
+0800543c lsls     r0, r7, #0x11
+0800543e movs     r0, #0
+08005440 lsls     r0, r1, #0x10
+08005442 movs     r0, #0
+08005444 lsls     r0, r2, #0x11
+08005446 movs     r0, #0
+08005448 lsls     r4, r0, #0x12
+0800544a movs     r0, #0
+0800544c movs     r1, #0x18
+0800544e orr      r1, r1, #0x80
+08005452 b        #0x800545e
+08005454 cmp      r2, #0x18
+08005456 bhs      #0x800545c
+08005458 adds     r1, #0xc
+0800545a b        #0x800545e
+0800545c subs     r1, #0xc
+0800545e strb     r1, [r0, #1]
+08005460 uxtb     r0, r1
+08005462 bl       #0x8006ddc
+08005466 ldr      r0, [pc, #0x3f0]
+08005468 str      r5, [r0]
+0800546a b        #0x80054f0
+0800546c ldr      r0, [r6]
+0800546e orr      r0, r0, #0x200
+08005472 str      r0, [r6]
+08005474 str.w    r5, [fp]
+08005478 ldr      r0, [r7, #0x14]
+0800547a cbz      r0, #0x8005484
+0800547c strb     r5, [r7, #2]
+0800547e str      r5, [r7, #4]
+08005480 b        #0x80054f0
+08005482 b        #0x8005488
+08005484 strb     r4, [r7, #2]
+08005486 b        #0x80054f0
+08005488 ldr.w    r8, [pc, #0x3d0]
+0800548c ldrb.w   r0, [r8]
+08005490 cmp      r0, #1
+08005492 beq      #0x80054f0
+08005494 ldr.w    ip, [pc, #0x3c8]
+08005498 strb.w   r4, [r8]
+0800549c ldrh.w   r3, [sl, #0x34]
+080054a0 ldr.w    r2, [ip]
+080054a4 lsl.w    r1, r5, r2
+080054a8 orrs     r3, r1
+080054aa strh.w   r3, [sl, #0x34]
+080054ae ldrh.w   r3, [sl, #0x36]
+080054b2 adds     r2, r2, #1
+080054b4 bics     r3, r1
+080054b6 strh.w   r3, [sl, #0x36]
+080054ba str.w    r2, [ip]
+080054be ldrb.w   r0, [sl, #0x32]
+080054c2 cmp      r0, r2
+080054c4 bne      #0x80054d4
+080054c6 ldr      r1, [pc, #0x39c]
+080054c8 strb     r4, [r7]
+080054ca str.w    sb, [fp]
+080054ce str      r4, [r1]
+080054d0 strb.w   sb, [r8]
+080054d4 ldr      r0, [pc, #0x380]
+080054d6 str      r5, [r0]
+080054d8 ldr      r0, [r6]
+080054da orr      r0, r0, #0x200
+080054de str      r0, [r6]
+080054e0 b        #0x80054f0
+080054e2 movs     r0, #0x10
+080054e4 ldr      r2, [pc, #0x380]
+080054e6 ldr      r1, [r2]
+080054e8 cmp      r1, r0
+080054ea bhs      #0x80054f0
+080054ec adds     r1, r1, #1
+080054ee str      r1, [r2]
+080054f0 ldr      r0, [pc, #0x378]
+080054f2 ldr      r0, [r0, #0x34]
+080054f4 cbz      r0, #0x8005504
+080054f6 bl       #0x8003e40
+080054fa b        #0x8005504
+080054fc ldr      r0, [pc, #0x370]
+080054fe movs     r1, #6
+08005500 strb.w   r1, [r0, #0x88]
+08005504 ldr      r0, [pc, #0x368]
+08005506 movs     r1, #3
+08005508 ldrb.w   r0, [r0, #0x90]
+0800550c cmp      r0, #1
+0800550e beq      #0x800551a
+08005510 cmp      r0, #3
+08005512 beq      #0x8005550
+08005514 cmp      r0, #5
+08005516 bne      #0x8005542
+08005518 b        #0x800565c
+0800551a ldr      r0, [pc, #0x354]
+0800551c strb.w   r4, [r0, #0x90]
+08005520 ldr      r0, [r7, #0x18]
+08005522 cbnz     r0, #0x800553c
+08005524 ldr      r0, [r6]
+08005526 bic      r0, r0, #0x100
+0800552a str      r0, [r6]
+0800552c ldrb     r2, [r7]
+0800552e cmp      r2, #1
+08005530 bne      #0x800553c
+08005532 ldrb     r2, [r7, #2]
+08005534 cmp      r2, #2
+08005536 beq      #0x8005544
+08005538 str.w    sb, [fp]
+0800553c movs     r0, #0
+0800553e bl       #0x8004d10
+08005542 b        #0x8005664
+08005544 orr      r0, r0, #0x100
+08005548 str.w    r1, [fp]
+0800554c str      r0, [r6]
+0800554e b        #0x800553c
+08005550 ldr      r0, [pc, #0x31c]
+08005552 movs     r2, #4
+08005554 strb.w   r2, [r0, #0x90]
+08005558 ldr      r0, [pc, #0x318]
+0800555a ldrb     r0, [r0]
+0800555c cmp      r0, #3
+0800555e bne      #0x8005650
+08005560 ldrb     r0, [r7]
+08005562 cmp      r0, #1
+08005564 beq      #0x8005576
+08005566 cmp      r0, #2
+08005568 beq      #0x80055d0
+0800556a ldr      r0, [r7, #0x14]
+0800556c cbz      r0, #0x80055ca
+0800556e ldr      r0, [pc, #0x2f8]
+08005570 ldr      r0, [r0]
+08005572 cbz      r0, #0x80055f0
+08005574 b        #0x8005650
+08005576 ldr      r0, [r7, #0x18]
+08005578 cbz      r0, #0x80055b4
+0800557a ldr      r1, [pc, #0x2fc]
+0800557c ldr      r1, [r1]
+0800557e add.w    r0, sl, r1
+08005582 ldrb     r1, [r0, #1]
+08005584 and      r2, r1, #0x7f
+08005588 lsls     r3, r1, #0x18
+0800558a bpl      #0x80055a0
+0800558c cmp      r2, #0x18
+0800558e beq      #0x8005594
+08005590 cmp      r2, #0x24
+08005592 beq      #0x8005598
+08005594 movs     r1, #0x24
+08005596 b        #0x800559a
+08005598 movs     r1, #0x30
+0800559a orr      r1, r1, #0x80
+0800559e b        #0x80055aa
+080055a0 cmp      r2, #0x23
+080055a2 bls      #0x80055a8
+080055a4 subs     r1, #0xc
+080055a6 b        #0x80055aa
+080055a8 adds     r1, #0xc
+080055aa strb     r1, [r0, #1]
+080055ac uxtb     r0, r1
+080055ae bl       #0x8006ddc
+080055b2 b        #0x800564c
+080055b4 ldr      r0, [r6]
+080055b6 orr      r0, r0, #0x100
+080055ba str      r0, [r6]
+080055bc str.w    r1, [fp]
+080055c0 ldr      r0, [r7, #0x14]
+080055c2 cbz      r0, #0x80055cc
+080055c4 strb.w   sb, [r7, #2]
+080055c8 str      r5, [r7, #4]
+080055ca b        #0x8005650
+080055cc strb     r4, [r7, #2]
+080055ce b        #0x8005650
+080055d0 ldr.w    ip, [pc, #0x288]
+080055d4 ldrb.w   r0, [ip]
+080055d8 cmp      r0, #1
+080055da beq      #0x8005650
+080055dc ldr.w    r8, [pc, #0x280]
+080055e0 strb.w   r4, [ip]
+080055e4 ldr.w    r0, [r8]
+080055e8 cbz      r0, #0x8005634
+080055ea ldrh.w   r1, [sl, #0x34]
+080055ee b        #0x80055f2
+080055f0 b        #0x8005642
+080055f2 lsl.w    r3, r5, r0
+080055f6 bics     r1, r3
+080055f8 strh.w   r1, [sl, #0x34]
+080055fc ldrh.w   r2, [sl, #0x36]
+08005600 lsl.w    r3, r5, r0
+08005604 bics     r2, r3
+08005606 strh.w   r2, [sl, #0x36]
+0800560a adds     r0, r0, #1
+0800560c str.w    r0, [r8]
+08005610 ldrb.w   r1, [sl, #0x32]
+08005614 cmp      r1, r0
+08005616 bne      #0x8005626
+08005618 ldr      r1, [pc, #0x248]
+0800561a strb     r4, [r7]
+0800561c str.w    sb, [fp]
+08005620 str      r4, [r1]
+08005622 strb.w   sb, [ip]
+08005626 ldr      r0, [pc, #0x230]
+08005628 str      r5, [r0]
+0800562a ldr      r0, [r6]
+0800562c orr      r0, r0, #0x100
+08005630 str      r0, [r6]
+08005632 b        #0x8005650
+08005634 ldrh.w   r2, [sl, #0x34]
+08005638 orr      r2, r2, #1
+0800563c strh.w   r2, [sl, #0x34]
+08005640 b        #0x80055fc
+08005642 movs     r1, #0xc
+08005644 strb.w   r1, [sl, #0x32]
+08005648 strb.w   r5, [sl, #0x31]
+0800564c ldr      r0, [pc, #0x208]
+0800564e str      r5, [r0]
+08005650 ldr      r0, [pc, #0x218]
+08005652 ldr      r0, [r0, #0x34]
+08005654 cbz      r0, #0x8005664
+08005656 bl       #0x8003e40
+0800565a b        #0x8005664
+0800565c ldr      r0, [pc, #0x210]
+0800565e movs     r1, #6
+08005660 strb.w   r1, [r0, #0x90]
+08005664 ldr      r0, [pc, #0x208]
+08005666 ldrb.w   r0, [r0, #0x98]
+0800566a cmp      r0, #1
+0800566c beq      #0x8005678
+0800566e cmp      r0, #3
+08005670 beq      #0x80056a6
+08005672 cmp      r0, #5
+08005674 bne      #0x8005764
+08005676 b        #0x800575c
+08005678 ldr      r0, [pc, #0x1f4]
+0800567a strb.w   r4, [r0, #0x98]
+0800567e ldrb     r0, [r7]
+08005680 cmp      r0, #1
+08005682 beq      #0x800568a
+08005684 cmp      r0, #2
+08005686 beq      #0x8005696
+08005688 b        #0x800569e
+0800568a ldr      r0, [r7, #0x18]
+0800568c cbz      r0, #0x800569e
+0800568e ldr      r1, [pc, #0x1ec]
+08005690 movs     r0, #8
+08005692 str      r0, [r1]
+08005694 b        #0x800569e
+08005696 ldr      r0, [r6]
+08005698 bic      r0, r0, #0x40
+0800569c str      r0, [r6]
+0800569e movs     r0, #0x64
+080056a0 bl       #0x8004d10
+080056a4 b        #0x8005764
+080056a6 ldr      r0, [pc, #0x1c8]
+080056a8 movs     r1, #4
+080056aa strb.w   r1, [r0, #0x98]
+080056ae ldr      r0, [pc, #0x1d0]
+080056b0 ldr      r0, [r0]
+080056b2 cbz      r0, #0x80056ba
+080056b4 ldr      r0, [pc, #0x1cc]
+080056b6 str      r5, [r0]
+080056b8 b        #0x8005764
+080056ba ldr      r0, [pc, #0x1b8]
+080056bc ldr      r1, [pc, #0x1c8]
+080056be ldrb     r0, [r0]
+080056c0 ldr      r1, [r1]
+080056c2 orrs     r1, r0
+080056c4 beq      #0x8005764
+080056c6 cmp      r0, #1
+080056c8 beq      #0x8005764
+080056ca ldrb     r0, [r7]
+080056cc cbz      r0, #0x80056d8
+080056ce cmp      r0, #1
+080056d0 beq      #0x80056e0
+080056d2 cmp      r0, #2
+080056d4 bne      #0x8005756
+080056d6 b        #0x8005708
+080056d8 movs     r0, #0
+080056da bl       #0x8005e28
+080056de b        #0x800574e
+080056e0 ldr      r0, [r7, #0x18]
+080056e2 cbz      r0, #0x8005756
+080056e4 ldr      r0, [pc, #0x190]
+080056e6 ldr      r0, [r0]
+080056e8 add      r0, sl
+080056ea ldrb     r1, [r0, #0x11]
+080056ec cbz      r1, #0x80056f8
+080056ee strb     r4, [r0, #0x11]
+080056f0 ldr      r0, [r6]
+080056f2 bic      r0, r0, #0x40
+080056f6 b        #0x8005700
+080056f8 strb     r5, [r0, #0x11]
+080056fa ldr      r0, [r6]
+080056fc orr      r0, r0, #0x40
+08005700 str      r0, [r6]
+08005702 ldr      r0, [pc, #0x154]
+08005704 str      r5, [r0]
+08005706 b        #0x8005756
+08005708 ldr.w    ip, [pc, #0x150]
+0800570c ldrb.w   r0, [ip]
+08005710 cmp      r0, #1
+08005712 beq      #0x8005756
+08005714 ldr.w    r8, [pc, #0x148]
+08005718 strb.w   r4, [ip]
+0800571c ldrh.w   r2, [sl, #0x36]
+08005720 ldr.w    r0, [r8]
+08005724 lsl.w    r3, r5, r0
+08005728 orrs     r2, r3
+0800572a strh.w   r2, [sl, #0x36]
+0800572e adds     r0, r0, #1
+08005730 str.w    r0, [r8]
+08005734 ldrb.w   r1, [sl, #0x32]
+08005738 cmp      r1, r0
+0800573a bne      #0x800574a
+0800573c ldr      r1, [pc, #0x124]
+0800573e strb     r4, [r7]
+08005740 str.w    sb, [fp]
+08005744 str      r4, [r1]
+08005746 strb.w   sb, [ip]
+0800574a ldr      r0, [pc, #0x10c]
+0800574c str      r5, [r0]
+0800574e ldr      r0, [r6]
+08005750 orr      r0, r0, #0x40
+08005754 str      r0, [r6]
+08005756 bl       #0x8003e40
+0800575a b        #0x8005764
+0800575c ldr      r0, [pc, #0x110]
+0800575e movs     r1, #6
+08005760 strb.w   r1, [r0, #0x98]
+08005764 ldr.w    r8, [pc, #0x108]
+08005768 ldrb.w   r0, [r8, #0xa8]
+0800576c cmp      r0, #1
+0800576e beq      #0x800577a
+08005770 cmp      r0, #3
+08005772 beq      #0x8005786
+08005774 cmp      r0, #5
+08005776 bne      #0x80057fc
+08005778 b        #0x80057f6
+0800577a strb.w   r4, [r8, #0xa8]
+0800577e movs     r0, #0xc8
+08005780 bl       #0x8004d10
+08005784 b        #0x80057fc
+08005786 ldr      r0, [pc, #0xf8]
+08005788 movs     r1, #4
+0800578a strb.w   r1, [r8, #0xa8]
+0800578e ldr      r0, [r0]
+08005790 cbz      r0, #0x8005798
+08005792 ldr      r0, [pc, #0xf0]
+08005794 str      r4, [r0]
+08005796 b        #0x80057fc
+08005798 ldr      r0, [pc, #0xd8]
+0800579a ldr      r1, [pc, #0xec]
+0800579c ldrb     r0, [r0]
+0800579e ldr      r1, [r1]
+080057a0 orrs     r1, r0
+080057a2 beq      #0x80057fc
+080057a4 cmp      r0, #1
+080057a6 beq      #0x80057fc
+080057a8 ldrb     r0, [r7]
+080057aa cbz      r0, #0x80057b2
+080057ac cmp      r0, #1
+080057ae beq      #0x80057c2
+080057b0 b        #0x80057f0
+080057b2 movs     r0, #1
+080057b4 bl       #0x8005e28
+080057b8 ldr      r0, [r6]
+080057ba orr      r0, r0, #0x20
+080057be str      r0, [r6]
+080057c0 b        #0x80057f0
+080057c2 ldr      r0, [r7, #0x18]
+080057c4 cbz      r0, #0x80057f0
+080057c6 ldr      r1, [pc, #0xb0]
+080057c8 ldr      r1, [r1]
+080057ca add.w    r0, sl, r1
+080057ce ldrb.w   r1, [r0, #0x21]
+080057d2 cbz      r1, #0x80057e0
+080057d4 strb.w   r4, [r0, #0x21]
+080057d8 ldr      r0, [r6]
+080057da bic      r0, r0, #0x20
+080057de b        #0x80057ea
+080057e0 strb.w   r5, [r0, #0x21]
+080057e4 ldr      r0, [r6]
+080057e6 orr      r0, r0, #0x20
+080057ea str      r0, [r6]
+080057ec ldr      r0, [pc, #0x68]
+080057ee str      r5, [r0]
+080057f0 bl       #0x8003e40
+080057f4 b        #0x80057fc
+080057f6 movs     r1, #6
+080057f8 strb.w   r1, [r8, #0xa8]
+080057fc ldrb.w   r0, [r8, #0xb0]
+08005800 mov      r6, r8
+08005802 cmp      r0, #1
+08005804 beq      #0x8005810
+08005806 cmp      r0, #3
+08005808 beq      #0x800581a
+0800580a cmp      r0, #5
+0800580c bne      #0x8005846
+0800580e b        #0x8005840
+08005810 ldr      r0, [pc, #0x78]
+08005812 strb.w   r4, [r6, #0xb0]
+08005816 str      r4, [r0]
+08005818 b        #0x8005846
+0800581a movs     r0, #4
+0800581c strb.w   r0, [r6, #0xb0]
+08005820 ldr      r0, [pc, #0x4c]
+08005822 adds     r0, #0xe8
+08005824 ldr      r1, [r0]
+08005826 cmp      r1, #2
+08005828 beq      #0x8005836
+0800582a movs     r1, #0xf
+0800582c strd     r5, r1, [r0]
+08005830 bl       #0x8003e40
+08005834 b        #0x8005846
+08005836 str      r4, [r0]
+08005838 str      r4, [r0, #4]
+0800583a bl       #0x8003dbc
+0800583e b        #0x8005846
+08005840 movs     r0, #6
+08005842 strb.w   r0, [r6, #0xb0]
+08005846 ldrb.w   r0, [r6, #0x20]
+0800584a cmp      r0, #1
+0800584c beq      #0x8005890
+0800584e cmp      r0, #3
+08005850 beq      #0x80058a8
+08005852 cmp      r0, #5
+08005854 bne      #0x80058c2
+08005856 b        #0x80058bc
+08005858 lsls     r0, r1, #0x10
+0800585a movs     r0, #0
+0800585c lsls     r0, r1, #0x12
+0800585e movs     r0, #0
+08005860 lsls     r0, r6, #0x11
+08005862 movs     r0, #0
+08005864 lsls     r0, r0, #0xf
+08005866 movs     r0, #0
+08005868 lsls     r0, r7, #0x11
+0800586a movs     r0, #0
+0800586c asrs     r0, r4, #0x10
+0800586e movs     r0, #0
+08005870 lsrs     r4, r4, #0xc
+08005872 movs     r0, #0
+08005874 lsls     r4, r2, #0xf
+08005876 movs     r0, #0
+08005878 lsls     r4, r6, #0x11
+0800587a movs     r0, #0
+0800587c lsls     r0, r3, #0x10
+0800587e ldr      r0, [pc, #0]
+08005880 lsls     r4, r6, #0x13
+08005882 movs     r0, #0
+08005884 lsls     r4, r7, #0x13
+08005886 movs     r0, #0
+08005888 lsls     r0, r5, #0x10
+0800588a movs     r0, #0
+0800588c lsls     r0, r5, #0xe
+0800588e movs     r0, #0
+08005890 strb.w   r4, [r6, #0x20]
+08005894 movs     r0, #1
+08005896 bl       #0x8004ed0
+0800589a movs     r0, #0
+0800589c bl       #0x8005ed8
+080058a0 movs     r0, #1
+080058a2 bl       #0x8004d10
+080058a6 b        #0x80058c2
+080058a8 movs     r0, #4
+080058aa strb.w   r0, [r6, #0x20]
+080058ae movs     r0, #1
+080058b0 bl       #0x8004e44
+080058b4 movs     r0, #0
+080058b6 bl       #0x8005e74
+080058ba b        #0x80058c2
+080058bc movs     r0, #6
+080058be strb.w   r0, [r6, #0x20]
+080058c2 ldrb.w   r0, [r6, #0x28]
+080058c6 cmp      r0, #1
+080058c8 beq      #0x80058d4
+080058ca cmp      r0, #3
+080058cc beq      #0x80058e0
+080058ce cmp      r0, #5
+080058d0 bne      #0x80058fc
+080058d2 b        #0x80058f6
+080058d4 strb.w   r4, [r6, #0x28]
+080058d8 movs     r0, #2
+080058da bl       #0x8004ed0
+080058de b        #0x80058fc
+080058e0 movs     r0, #4
+080058e2 strb.w   r0, [r6, #0x28]
+080058e6 movs     r0, #2
+080058e8 bl       #0x8004e44
+080058ec bl       #0x80034e8
+080058f0 bl       #0x8003e40
+080058f4 b        #0x80058fc
+080058f6 movs     r0, #6
+080058f8 strb.w   r0, [r6, #0x28]
+080058fc ldrb.w   r0, [r6, #0x30]
+08005900 cmp      r0, #1
+08005902 beq      #0x800590e
+08005904 cmp      r0, #3
+08005906 beq      #0x8005926
+08005908 cmp      r0, #5
+0800590a bne      #0x8005940
+0800590c b        #0x800593a
+0800590e strb.w   r4, [r6, #0x30]
+08005912 movs     r0, #3
+08005914 bl       #0x8004ed0
+08005918 movs     r0, #1
+0800591a bl       #0x8005ed8
+0800591e movs     r0, #2
+08005920 bl       #0x8004d10
+08005924 b        #0x8005940
+08005926 movs     r0, #4
+08005928 strb.w   r0, [r6, #0x30]
+0800592c movs     r0, #3
+0800592e bl       #0x8004e44
+08005932 movs     r0, #1
+08005934 bl       #0x8005e74
+08005938 b        #0x8005940
+0800593a movs     r0, #6
+0800593c strb.w   r0, [r6, #0x30]
+08005940 ldrb.w   r0, [r6, #0x38]
+08005944 cmp      r0, #1
+08005946 beq      #0x8005952
+08005948 cmp      r0, #3
+0800594a beq      #0x800595e
+0800594c cmp      r0, #5
+0800594e bne      #0x8005978
+08005950 b        #0x8005972
+08005952 strb.w   r4, [r6, #0x38]
+08005956 movs     r0, #4
+08005958 bl       #0x8004ed0
+0800595c b        #0x8005978
+0800595e movs     r0, #4
+08005960 strb.w   r0, [r6, #0x38]
+08005964 bl       #0x8004e44
+08005968 bl       #0x8004bac
+0800596c bl       #0x8003e40
+08005970 b        #0x8005978
+08005972 movs     r0, #6
+08005974 strb.w   r0, [r6, #0x38]
+08005978 ldrb.w   r0, [r6, #0x40]
+0800597c cmp      r0, #1
+0800597e beq      #0x800598a
+08005980 cmp      r0, #3
+08005982 beq      #0x80059a2
+08005984 cmp      r0, #5
+08005986 bne      #0x80059bc
+08005988 b        #0x80059b6
+0800598a strb.w   r4, [r6, #0x40]
+0800598e movs     r0, #5
+08005990 bl       #0x8004ed0
+08005994 movs     r0, #2
+08005996 bl       #0x8005ed8
+0800599a movs     r0, #3
+0800599c bl       #0x8004d10
+080059a0 b        #0x80059bc
+080059a2 movs     r0, #4
+080059a4 strb.w   r0, [r6, #0x40]
+080059a8 movs     r0, #5
+080059aa bl       #0x8004e44
+080059ae movs     r0, #2
+080059b0 bl       #0x8005e74
+080059b4 b        #0x80059bc
+080059b6 movs     r0, #6
+080059b8 strb.w   r0, [r6, #0x40]
+080059bc ldrb.w   r0, [r6, #0x48]
+080059c0 cmp      r0, #1
+080059c2 beq      #0x80059ce
+080059c4 cmp      r0, #3
+080059c6 beq      #0x80059e6
+080059c8 cmp      r0, #5
+080059ca bne      #0x8005a00
+080059cc b        #0x80059fa
+080059ce strb.w   r4, [r6, #0x48]
+080059d2 movs     r0, #6
+080059d4 bl       #0x8004ed0
+080059d8 movs     r0, #3
+080059da bl       #0x8005ed8
+080059de movs     r0, #4
+080059e0 bl       #0x8004d10
+080059e4 b        #0x8005a00
+080059e6 movs     r0, #4
+080059e8 strb.w   r0, [r6, #0x48]
+080059ec movs     r0, #6
+080059ee bl       #0x8004e44
+080059f2 movs     r0, #3
+080059f4 bl       #0x8005e74
+080059f8 b        #0x8005a00
+080059fa movs     r0, #6
+080059fc strb.w   r0, [r6, #0x48]
+08005a00 ldrb.w   r0, [r6, #0x50]
+08005a04 cmp      r0, #1
+08005a06 beq      #0x8005a12
+08005a08 cmp      r0, #3
+08005a0a beq      #0x8005a1e
+08005a0c cmp      r0, #5
+08005a0e bne      #0x8005a3a
+08005a10 b        #0x8005a34
+08005a12 strb.w   r4, [r6, #0x50]
+08005a16 movs     r0, #7
+08005a18 bl       #0x8004ed0
+08005a1c b        #0x8005a3a
+08005a1e movs     r0, #4
+08005a20 strb.w   r0, [r6, #0x50]
+08005a24 movs     r0, #7
+08005a26 bl       #0x8004e44
+08005a2a bl       #0x8003e40
+08005a2e bl       #0x800611c
+08005a32 b        #0x8005a3a
+08005a34 movs     r0, #6
+08005a36 strb.w   r0, [r6, #0x50]
+08005a3a ldrb.w   r0, [r6, #0x58]
+08005a3e cmp      r0, #1
+08005a40 beq      #0x8005a4c
+08005a42 cmp      r0, #3
+08005a44 beq      #0x8005a64
+08005a46 cmp      r0, #5
+08005a48 bne      #0x8005a7e
+08005a4a b        #0x8005a78
+08005a4c strb.w   r4, [r6, #0x58]
+08005a50 movs     r0, #8
+08005a52 bl       #0x8004ed0
+08005a56 movs     r0, #4
+08005a58 bl       #0x8005ed8
+08005a5c movs     r0, #5
+08005a5e bl       #0x8004d10
+08005a62 b        #0x8005a7e
+08005a64 movs     r0, #4
+08005a66 strb.w   r0, [r6, #0x58]
+08005a6a movs     r0, #8
+08005a6c bl       #0x8004e44
+08005a70 movs     r0, #4
+08005a72 bl       #0x8005e74
+08005a76 b        #0x8005a7e
+08005a78 movs     r0, #6
+08005a7a strb.w   r0, [r6, #0x58]
+08005a7e ldrb.w   r0, [r6, #0x60]
+08005a82 cmp      r0, #1
+08005a84 beq      #0x8005a90
+08005a86 cmp      r0, #3
+08005a88 beq      #0x8005a9c
+08005a8a cmp      r0, #5
+08005a8c bne      #0x8005ab8
+08005a8e b        #0x8005ab2
+08005a90 strb.w   r4, [r6, #0x60]
+08005a94 movs     r0, #9
+08005a96 bl       #0x8004ed0
+08005a9a b        #0x8005ab8
+08005a9c movs     r0, #4
+08005a9e strb.w   r0, [r6, #0x60]
+08005aa2 movs     r0, #9
+08005aa4 bl       #0x8004e44
+08005aa8 bl       #0x8003060
+08005aac bl       #0x8003e40
+08005ab0 b        #0x8005ab8
+08005ab2 movs     r0, #6
+08005ab4 strb.w   r0, [r6, #0x60]
+08005ab8 ldrb.w   r0, [r6, #0x68]
+08005abc cmp      r0, #1
+08005abe beq      #0x8005aca
+08005ac0 cmp      r0, #3
+08005ac2 beq      #0x8005ae2
+08005ac4 cmp      r0, #5
+08005ac6 bne      #0x8005afc
+08005ac8 b        #0x8005af6
+08005aca strb.w   r4, [r6, #0x68]
+08005ace movs     r0, #0xa
+08005ad0 bl       #0x8004ed0
+08005ad4 movs     r0, #5
+08005ad6 bl       #0x8005ed8
+08005ada movs     r0, #6
+08005adc bl       #0x8004d10
+08005ae0 b        #0x8005afc
+08005ae2 movs     r0, #4
+08005ae4 strb.w   r0, [r6, #0x68]
+08005ae8 movs     r0, #0xa
+08005aea bl       #0x8004e44
+08005aee movs     r0, #5
+08005af0 bl       #0x8005e74
+08005af4 b        #0x8005afc
+08005af6 movs     r0, #6
+08005af8 strb.w   r0, [r6, #0x68]
+08005afc ldrb.w   r0, [r6, #0x70]
+08005b00 cmp      r0, #1
+08005b02 beq      #0x8005b0e
+08005b04 cmp      r0, #3
+08005b06 beq      #0x8005b1a
+08005b08 cmp      r0, #5
+08005b0a bne      #0x8005b36
+08005b0c b        #0x8005b30
+08005b0e strb.w   r4, [r6, #0x70]
+08005b12 movs     r0, #0xb
+08005b14 bl       #0x8004ed0
+08005b18 b        #0x8005b36
+08005b1a movs     r0, #4
+08005b1c strb.w   r0, [r6, #0x70]
+08005b20 movs     r0, #0xb
+08005b22 bl       #0x8004e44
+08005b26 bl       #0x8006e08
+08005b2a bl       #0x8003e40
+08005b2e b        #0x8005b36
+08005b30 movs     r0, #6
+08005b32 strb.w   r0, [r6, #0x70]
+08005b36 ldrb.w   r0, [r6, #0x78]
+08005b3a cmp      r0, #1
+08005b3c beq      #0x8005b48
+08005b3e cmp      r0, #3
+08005b40 beq      #0x8005b60
+08005b42 cmp      r0, #5
+08005b44 bne      #0x8005b7a
+08005b46 b        #0x8005b74
+08005b48 strb.w   r4, [r6, #0x78]
+08005b4c movs     r0, #0xc
+08005b4e bl       #0x8004ed0
+08005b52 movs     r0, #6
+08005b54 bl       #0x8005ed8
+08005b58 movs     r0, #7
+08005b5a bl       #0x8004d10
+08005b5e b        #0x8005b7a
+08005b60 movs     r0, #4
+08005b62 strb.w   r0, [r6, #0x78]
+08005b66 movs     r0, #0xc
+08005b68 bl       #0x8004e44
+08005b6c movs     r0, #6
+08005b6e bl       #0x8005e74
+08005b72 b        #0x8005b7a
+08005b74 movs     r0, #6
+08005b76 strb.w   r0, [r6, #0x78]
+08005b7a ldrb.w   r0, [r6, #0x80]
+08005b7e cmp      r0, #1
+08005b80 beq      #0x8005b96
+08005b82 cmp      r0, #3
+08005b84 beq      #0x8005bb0
+08005b86 cmp      r0, #5
+08005b88 bne.w    #0x80050e8
+08005b8c movs     r0, #6
+08005b8e strb.w   r0, [r6, #0x80]
+08005b92 pop.w    {r4, r5, r6, r7, r8, sb, sl, fp, ip, pc}
+08005b96 strb.w   r4, [r6, #0x80]
+08005b9a movs     r0, #0xd
+08005b9c bl       #0x8004ed0
+08005ba0 movs     r0, #7
+08005ba2 bl       #0x8005ed8
+08005ba6 pop.w    {r4, r5, r6, r7, r8, sb, sl, fp, ip, lr}
+08005baa movs     r0, #8
+08005bac b.w      #0x8004d10
+08005bb0 movs     r0, #4
+08005bb2 strb.w   r0, [r6, #0x80]
+08005bb6 movs     r0, #0xd
+08005bb8 bl       #0x8004e44
+08005bbc pop.w    {r4, r5, r6, r7, r8, sb, sl, fp, ip, lr}
+08005bc0 movs     r0, #7
+08005bc2 b.w      #0x8005e74
+08005bc6 movs     r0, r0

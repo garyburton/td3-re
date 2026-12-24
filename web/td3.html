@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TD-3 · stock firmware running in the browser</title>
+<style>
+  :root { color-scheme: dark; --bg:#14110f; --panel:#1e1a17; --line:#342c25; --ink:#f2e8d8; --dim:#a3927d; --good:#7fd18b; --hot:#ff7a45; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:20px; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  h1 { font-size:20px; margin:0 0 2px; letter-spacing:.02em; }
+  .sub { color:var(--dim); margin:0 0 14px; font-size:13px; }
+  .wrap { max-width:1060px; }
+  .chips { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .chip { background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:7px 11px; min-width:120px; }
+  .chip .k { color:var(--dim); font-size:10px; letter-spacing:.09em; text-transform:uppercase; }
+  .chip .v { font:600 15px/1.3 ui-monospace, Menlo, Consolas, monospace; margin-top:1px; }
+  .cols { display:grid; grid-template-columns: minmax(0,1fr) 300px; gap:16px; align-items:start; }
+  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  .card h2 { font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin:0 0 10px; font-weight:600; }
+  .row { display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; }
+  .field label { display:block; font-size:11px; color:var(--dim); margin-bottom:4px; letter-spacing:.06em; text-transform:uppercase; }
+  .seg { display:flex; flex-wrap:wrap; gap:6px; }
+  .seg button { background:#261f1a; border:1px solid #4a3c30; color:var(--ink); border-radius:8px; padding:7px 10px; cursor:pointer; font:600 12px/1.2 system-ui, sans-serif; }
+  .seg button.on { background:#4a2c1c; border-color:var(--hot); color:#ffd9c2; }
+  select { background:#261f1a; color:var(--ink); border:1px solid #4a3c30; border-radius:8px; padding:7px 8px; font:600 12px system-ui, sans-serif; }
+  input[type=range] { width:100%; accent-color:#ff7a45; }
+  .tempo-val { font:600 13px ui-monospace, Menlo, monospace; color:var(--ink); margin-left:6px; }
+  /* keyboard */
+  .piano-wrap { position:relative; height:150px; user-select:none; touch-action:none; }
+  .piano { position:relative; height:100%; width:100%; }
+  .wk { position:absolute; bottom:0; top:0; background:linear-gradient(#f4ead8,#d9cbb2); border:1px solid #2a241f; border-radius:0 0 7px 7px; cursor:pointer; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; padding-bottom:8px; gap:3px; color:#2a2118; }
+  .wk.down { background:linear-gradient(#ffd1b3,#f2a987); }
+  .wk .lab { font:700 12px ui-monospace, Menlo, monospace; }
+  .wk .sub { font:600 9px system-ui, sans-serif; color:#7a6a56; letter-spacing:.03em; }
+  .bk { position:absolute; top:0; height:62%; background:linear-gradient(#3a322b,#15120f); border:1px solid #000; border-radius:0 0 6px 6px; cursor:pointer; z-index:3; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; padding-bottom:5px; gap:2px; color:#e8dcc8; }
+  .bk.down { background:linear-gradient(#7c3b20,#3a1a0e); }
+  .bk .lab { font:700 10px ui-monospace, Menlo, monospace; }
+  .bk .sub { font:600 7.5px system-ui, sans-serif; color:#a3927d; }
+  .led { width:7px; height:7px; border-radius:50%; background:#3a3028; box-shadow:inset 0 0 2px #000; flex:none; }
+  .led.on { background:#ff8b3d; box-shadow:0 0 6px #ff7a45; }
+  .led.strip { width:9px; height:9px; }
+  .ledstrip { display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
+  .fkeys { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .fkey { background:#2a211b; border:1px solid #4a3c30; border-radius:8px; padding:8px 11px; color:var(--ink); cursor:pointer; display:flex; align-items:center; gap:7px; font:600 12px system-ui, sans-serif; }
+  .fkey.down { background:#4a2c1c; border-color:var(--hot); }
+  .fkey small { color:var(--dim); font-weight:500; }
+  #log { background:#0d0b09; border:1px solid #2a241f; border-radius:9px; padding:9px; height:96px; overflow:auto; white-space:pre-wrap; font:11.5px/1.45 ui-monospace, Menlo, monospace; color:#cbbba3; }
+  .audiorow { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .audiorow label { width:64px; font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.05em; }
+  .audiorow input[type=range] { flex:1; width:auto; }
+  .val { width:42px; text-align:right; font:11px ui-monospace, Menlo, monospace; color:var(--dim); }
+  button.act { background:#3a2a1f; border:1px solid #6a4a32; color:#ffd9c2; border-radius:8px; padding:8px 12px; cursor:pointer; font:600 12px system-ui, sans-serif; }
+  button.act:disabled { opacity:.45; cursor:default; }
+  .big { font:700 20px ui-monospace, Menlo, monospace; letter-spacing:.02em; }
+  .sitenav { display:flex; align-items:baseline; gap:14px; margin:0 0 14px; padding-bottom:9px; border-bottom:1px solid var(--line); font-size:13px; }
+  .sitenav .brand { font-weight:700; letter-spacing:.04em; color:var(--ink); text-decoration:none; }
+  .sitenav nav { margin-left:auto; display:flex; gap:14px; }
+  .sitenav a { color:var(--ink); text-decoration-color:#ff7a45; text-underline-offset:3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="sitenav"><a class="brand" href="../">TD-3 EMU</a><nav><a href="../">Home</a><a href="../notes/">Notes</a><a href="https://github.com/garyburton/td3-re">Source</a></nav></header>
+  <h1>TD-3 — Behringer 1.3.7 firmware running on an emulated board</h1>
+  <p class="sub">Unicorn (Cortex-M4/WASM) + JS model of the GD32F350 board: RCC, FMC, ADC+DMA, timers, SysTick, GPIO, bit-banged I²C EEPROM, LED shift register, key matrix. No firmware patches. Loaded from a boot snapshot, so it starts in the main loop.</p>
+
+  <div class="chips">
+    <div class="chip"><div class="k">State</div><div class="v" id="st">loading…</div></div>
+    <div class="chip"><div class="k">PC</div><div class="v" id="pc">—</div></div>
+    <div class="chip"><div class="k">Insns</div><div class="v" id="insn">0</div></div>
+    <div class="chip"><div class="k">Emu speed</div><div class="v" id="spd">—</div></div>
+    <div class="chip"><div class="k">Pitch CV</div><div class="v" id="cv">—</div></div>
+    <div class="chip"><div class="k">Gate / Slide</div><div class="v" id="gate">—</div></div>
+  </div>
+
+  <div class="cols">
+    <div>
+      <div class="card">
+        <h2>Panel — knobs (ADC channels)</h2>
+        <div class="row">
+          <div class="field" style="flex:1 1 100%">
+            <label>MODE switch (ADC_IN2) — switch position 3 → 0</label>
+            <div class="seg" id="modeseg">
+              <button data-band="3">PATTERN WRITE</button>
+              <button data-band="2">PATTERN PLAY</button>
+              <button data-band="1">TRACK PLAY</button>
+              <button data-band="0">TRACK WRITE</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>TRACK / PATTERN GROUP (ADC_IN1)</label>
+            <select id="group"></select>
+          </div>
+          <div class="field" style="flex:1 1 240px">
+            <label>TEMPO (ADC_IN0) <span class="tempo-val" id="bpmv">120 BPM</span></label>
+            <input id="tempo" type="range" min="40" max="300" step="1" value="120">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Keyboard (keys ids 4–16) — click / tap to hold</h2>
+        <div class="piano-wrap"><div class="piano" id="piano"></div></div>
+        <div class="fkeys" id="fkeys"></div>
+      </div>
+
+      <div class="card">
+        <h2>Firmware LED shift register (PB14 data / PB12 clk / PB13 latch, 23 bits)</h2>
+        <div class="big" id="ledhex">0x000000</div>
+        <div class="ledstrip" id="ledstrip"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Audio (WebAudio synth fed by CPU outputs)</h2>
+        <div class="audiorow"><button class="act" id="audioBtn">Start audio</button><span id="audionote" style="font-size:11px;color:var(--dim)"></span></div>
+        <div class="audiorow"><label>Wave</label><div class="seg" style="flex:1"><button id="wSaw" class="on">Saw</button><button id="wSqr">Square</button></div></div>
+        <div class="audiorow"><label>Cutoff</label><input id="cut" type="range" min="80" max="3500" value="700"><span class="val" id="cutv">700</span></div>
+        <div class="audiorow"><label>Reso</label><input id="res" type="range" min="0" max="24" value="10" step="0.5"><span class="val" id="resv">10</span></div>
+        <div class="audiorow"><label>Env mod</label><input id="envm" type="range" min="0" max="3" value="1.6" step="0.05"><span class="val" id="envmv">1.6</span></div>
+        <div class="audiorow"><label>Decay</label><input id="dec" type="range" min="0.03" max="1.2" value="0.28" step="0.01"><span class="val" id="decv">0.28</span></div>
+        <div class="audiorow"><label>Volume</label><input id="vol" type="range" min="0" max="1" value="0.6" step="0.01"><span class="val" id="volv">0.60</span></div>
+        <div style="font-size:11px;color:var(--dim);line-height:1.5">Cutoff / resonance / decay / env are the analog controls the CPU never reads — emulated here in the synth. Pitch comes from TIMER1 CH0 CV (255 counts per semitone), slide from PA3; the gate is inferred from a held key in PATTERN WRITE (the CPU's gate line isn't decoded yet).</div>
+      </div>
+      <div class="card">
+        <h2>Log</h2>
+        <div id="log"></div>
+        <div style="margin-top:9px;display:flex;gap:8px"><button class="act" id="resetBtn">Reload snapshot</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="unicorn_arm.js"></script>
+<script type="module">
+import { TD3Board } from './td3emu.js';
+const $ = (id) => document.getElementById(id);
+const logEl = $('log');
+function log(msg) { logEl.textContent += msg + '\n'; logEl.scrollTop = 1e9; }
+
+// ---- key → LED-bit table (from firmware table at 0x0800D82C) ----
+const KEY_MASK = { 0:0x1, 1:0x4, 2:0x10, 3:0x8, 4:0x400000, 5:0x200000, 6:0x100000, 7:0x80000, 8:0x40000, 9:0x20000, 10:0x10000, 11:0x8000, 12:0x4000, 13:0x2000, 14:0x1000, 15:0x800, 16:0x400, 17:0x200, 18:0x100, 19:0x40, 20:0x80, 21:0x20, 22:0x2, 23:0x3 };
+// MODE / GROUP ADC bands (see firmware decoders FUN_08007820 / FUN_0800798c)
+const MODE_ADC = { '3': 0x200, '2': 0x600, '1': 0x900, '0': 0xe00 };
+const GROUP_ADC = [0x180, 0x400, 0x600, 0x800, 0x9f0, 0xbf0, 0xe00];
+const GROUP_NAMES = ['1', '2', '3', '4', '5', '6', '7'];
+
+let uc = null, board = null, snapshot = null, running = false;
+let ledWord = 0, gateNow = 0, slideNow = 0, cvNow = 0x17e8;
+let prevGate = 0, prevKeyIds = new Set();
+
+// ---- build UI ----
+const whites = [
+  { id: 4, note: 'C', sub: '1' }, { id: 6, note: 'D', sub: '2' }, { id: 8, note: 'E', sub: '3' }, { id: 9, note: 'F', sub: '4' },
+  { id: 11, note: 'G', sub: '5' }, { id: 13, note: 'A', sub: '6' }, { id: 15, note: 'B', sub: '7' }, { id: 16, note: 'C', sub: '8' },
+];
+const blacks = [
+  { id: 5, note: 'C#', sub: 'DEL', after: 0 }, { id: 7, note: 'D#', sub: 'INS', after: 1 }, { id: 10, note: 'F#', sub: 'CH', after: 3 },
+  { id: 12, note: 'G#', sub: 'COPY', after: 4 }, { id: 14, note: 'A#', sub: 'PASTE', after: 5 },
+];
+const keyEls = {};
+const piano = $('piano');
+const NW = whites.length;
+whites.forEach((w, i) => {
+  const el = document.createElement('div');
+  el.className = 'wk';
+  el.style.left = (i * 100 / NW) + '%';
+  el.style.width = (100 / NW) + '%';
+  el.dataset.id = w.id;
+  el.innerHTML = `<span class="led" id="kled${w.id}"></span><span class="lab">${w.note}</span><span class="sub">${w.sub}</span>`;
+  piano.appendChild(el); keyEls[w.id] = el;
+});
+blacks.forEach((bk) => {
+  const el = document.createElement('div');
+  el.className = 'bk';
+  const w = 100 / NW;
+  el.style.left = ((bk.after + 1) * w - w * 0.30) + '%';
+  el.style.width = (w * 0.60) + '%';
+  el.dataset.id = bk.id;
+  el.innerHTML = `<span class="led" id="kled${bk.id}"></span><span class="lab">${bk.note}</span><span class="sub">${bk.sub}</span>`;
+  piano.appendChild(el); keyEls[bk.id] = el;
+});
+// function keys: identified ones + remaining ids
+const fkeys = [
+  { id: 2, name: 'PITCH MODE', cls: 'fn' },
+  { id: 20, name: 'ACCENT (A)', cls: 'fn' },
+  { id: 21, name: 'SLIDE (B)', cls: 'fn' },
+  { id: 0, name: 'key 0', note: 'function key' },
+  { id: 1, name: 'key 1', note: 'function key' },
+  { id: 3, name: 'key 3', note: 'function key' },
+  { id: 17, name: 'key 17', note: 'function key' },
+  { id: 18, name: 'key 18', note: 'function key' },
+  { id: 19, name: 'key 19', note: 'function key' },
+  { id: 22, name: 'key 22', note: 'function key' },
+  { id: 23, name: 'key 23', note: 'function key' },
+];
+const fkWrap = $('fkeys');
+fkeys.forEach((f) => {
+  const el = document.createElement('button');
+  el.className = 'fkey'; el.dataset.id = f.id;
+  el.innerHTML = `<span class="led" id="kled${f.id}"></span>${f.name}<small>${f.note || ''}</small>`;
+  fkWrap.appendChild(el); keyEls[f.id] = el;
+});
+const groupSel = $('group');
+GROUP_ADC.forEach((v, i) => { const o = document.createElement('option'); o.value = i; o.textContent = 'pos ' + GROUP_NAMES[i]; groupSel.appendChild(o); });
+const ledstrip = $('ledstrip');
+for (let i = 0; i < 23; i++) { const d = document.createElement('div'); d.className = 'led strip'; d.id = 'sl' + i; d.title = 'LED bit ' + i; ledstrip.appendChild(d); }
+
+// ---- key press handling (pointer + touch) ----
+const pressedKeys = new Set();
+function bindKey(el) {
+  const id = Number(el.dataset.id);
+  const down = (e) => { e.preventDefault(); el.classList.add('down'); pressedKeys.add(id); if (board) board.setKey(id, 1); };
+  const up = (e) => { el.classList.remove('down'); pressedKeys.delete(id); if (board) board.setKey(id, 0); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointerleave', up);
+  el.addEventListener('pointercancel', up);
+}
+Object.values(keyEls).forEach(bindKey);
+
+// ---- knobs ----
+function bpmToAdc(bpm) {
+  if (bpm <= 40) return 0x10;
+  if (bpm <= 120) return Math.round((bpm - 40) * 0x7d2 / 0x50);
+  return Math.round(0x7f0 + (bpm - 120) * 0x7f1 / 0xb4);
+}
+let curMode = '2', curGroup = 0;
+function applyKnobs() {
+  if (!board) return;
+  board.adcChannels[0] = bpmToAdc(Number($('tempo').value));
+  board.adcChannels[1] = GROUP_ADC[curGroup];
+  board.adcChannels[2] = MODE_ADC[curMode];
+}
+$('tempo').addEventListener('input', () => { $('bpmv').textContent = $('tempo').value + ' BPM'; applyKnobs(); });
+groupSel.addEventListener('change', () => { curGroup = Number(groupSel.value); applyKnobs(); });
+$('modeseg').querySelectorAll('button').forEach((b) => {
+  b.addEventListener('click', () => {
+    curMode = b.dataset.band;
+    $('modeseg').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    applyKnobs();
+  });
+});
+$('modeseg').querySelector('button[data-band="2"]').classList.add('on');
+
+// ---- Audio ----
+let AC = null, osc = null, filt = null, vca = null, master = null, wave = 'sawtooth';
+function params() {
+  return { cut: Number($('cut').value), res: Number($('res').value), envm: Number($('envm').value), dec: Number($('dec').value), vol: Number($('vol').value) };
+}
+function ensureAudio() {
+  if (AC) { AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  osc = AC.createOscillator(); osc.type = wave; osc.frequency.value = 65.4;
+  filt = AC.createBiquadFilter(); filt.type = 'lowpass'; filt.Q.value = params().res; filt.frequency.value = params().cut;
+  vca = AC.createGain(); vca.gain.value = 0.0001;
+  master = AC.createGain(); master.gain.value = 0; master.gain.setTargetAtTime(params().vol, AC.currentTime, 0.05);
+  osc.connect(filt); filt.connect(vca); vca.connect(master); master.connect(AC.destination);
+  osc.start();
+  $('audioBtn').textContent = 'Audio on';
+  $('audionote').textContent = 'running';
+  log('audio started');
+}
+$('audioBtn').addEventListener('click', ensureAudio);
+$('wSaw').addEventListener('click', () => { wave = 'sawtooth'; if (osc) osc.type = wave; $('wSaw').classList.add('on'); $('wSqr').classList.remove('on'); });
+$('wSqr').addEventListener('click', () => { wave = 'square'; if (osc) osc.type = wave; $('wSqr').classList.add('on'); $('wSaw').classList.remove('on'); });
+for (const [id, out] of [['cut', 'cutv'], ['res', 'resv'], ['envm', 'envmv'], ['dec', 'decv'], ['vol', 'volv']]) {
+  $(id).addEventListener('input', () => { $(out).textContent = Number($(id).value).toFixed(id === 'res' || id === 'envm' || id === 'dec' || id === 'vol' ? 2 : 0); });
+}
+function cvToFreq(cv) {
+  const semis = (cv - 6120) / 255;            // C (note 0x18 = MIDI 36, C2) sits at CV 6120
+  const f = 65.406 * Math.pow(2, semis / 12);
+  return Math.min(1200, Math.max(20, f));
+}
+function audioStep() {
+  // Gate is inferred for now: a keyboard key held in PATTERN WRITE (pitch entry) sounds.
+  // (The CPU's own gate line isn't decoded yet — PA5/PB5 don't toggle on note release.)
+  let noteHeld = false;
+  for (const id of pressedKeys) if (id >= 4 && id <= 16) { noteHeld = true; break; }
+  gateNow = (noteHeld && curMode === '3') ? 1 : 0;
+  slideNow = (board.gpio[0].octl >> 3) & 1;
+  cvNow = board.timers[0x40000000].chcv[0];
+  if (!AC) { prevGate = gateNow; return; }
+  const t = AC.currentTime, p = params();
+  const f = cvToFreq(cvNow);
+  if (gateNow && !prevGate) {
+    if (slideNow) osc.frequency.setTargetAtTime(f, t, 0.06); else osc.frequency.setValueAtTime(f, t);
+    vca.gain.cancelScheduledValues(t);
+    vca.gain.setValueAtTime(Math.max(0.0001, vca.gain.value), t);
+    vca.gain.linearRampToValueAtTime(0.75, t + 0.004);
+    filt.Q.setTargetAtTime(p.res, t, 0.02);
+    filt.frequency.cancelScheduledValues(t);
+    filt.frequency.setValueAtTime(Math.min(9000, p.cut * (1 + p.envm)), t);
+    filt.frequency.setTargetAtTime(p.cut, t + 0.01, p.dec / 2.5);
+  } else if (!gateNow && prevGate) {
+    vca.gain.cancelScheduledValues(t);
+    vca.gain.setTargetAtTime(0.0001, t, Math.max(0.01, p.dec * 0.6));
+  } else if (gateNow) {
+    if (slideNow) osc.frequency.setTargetAtTime(f, t, 0.06); else osc.frequency.setTargetAtTime(f, t, 0.002);
+  }
+  if (master) master.gain.setTargetAtTime(p.vol, t, 0.05);
+  prevGate = gateNow;
+}
+
+// requestAnimationFrame pauses in background/hidden tabs; fall back to a timer there.
+function scheduleFrame() {
+  if (document.hidden) setTimeout(frame, 60); else requestAnimationFrame(frame);
+}
+
+// ---- main loop ----
+let lastInsn = 0, lastT = performance.now();
+function frame() {
+  if (!running) return;
+  const t0 = performance.now();
+  while (performance.now() - t0 < 9) {
+    if (!board.runCycles(20000)) { log('stop: ' + board.lastError); running = false; break; }
+  }
+  // UI update
+  const pc = board.pc();
+  $('pc').textContent = '0x' + pc.toString(16);
+  $('insn').textContent = board.insnTotal.toLocaleString();
+  const now = performance.now();
+  if (now - lastT > 400) {
+    $('spd').textContent = ((board.insnTotal - lastInsn) / ((now - lastT) / 1000) / 1e6).toFixed(1) + ' M/s';
+    lastInsn = board.insnTotal; lastT = now;
+  }
+  ledWord = board.ledWord >>> 0;
+  $('ledhex').textContent = '0x' + ledWord.toString(16).padStart(6, '0');
+  audioStep();
+  $('cv').textContent = '0x' + (cvNow >>> 0).toString(16);
+  $('gate').textContent = (gateNow ? 'GATE' : '---') + ' / ' + (slideNow ? 'SLIDE' : '---');
+  for (let id = 0; id < 24; id++) {
+    const led = document.getElementById('kled' + id);
+    if (led) led.classList.toggle('on', (ledWord & KEY_MASK[id]) !== 0);
+  }
+  for (let i = 0; i < 23; i++) { const d = document.getElementById('sl' + i); d.classList.toggle('on', ((ledWord >>> i) & 1) === 1); }
+  scheduleFrame();
+}
+
+async function start() {
+  try {
+    $('st').textContent = 'loading…';
+    uc = await MUnicorn();
+    const img = new Uint8Array(await (await fetch('stock.bin', { cache: 'no-cache' })).arrayBuffer());
+    snapshot = await (await fetch('snapshot.json', { cache: 'no-cache' })).json();
+    board = new TD3Board(uc);
+    board.init(img, { log: (m) => log(m) });
+    board.loadState(snapshot);
+    window.board = board;
+    applyKnobs();
+    log('stock 1.3.7 + board model up; snapshot restored at PC 0x' + board.pc().toString(16));
+    $('st').textContent = 'running';
+    running = true;
+    scheduleFrame();
+  } catch (e) {
+    $('st').textContent = 'failed';
+    log('init error: ' + (e && e.stack || e));
+  }
+}
+$('resetBtn').addEventListener('click', () => {
+  if (!board) return;
+  board.loadState(JSON.parse(JSON.stringify(snapshot)));
+  applyKnobs();
+  log('snapshot restored');
+});
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+import { createRequire } from 'module';
+import fs from 'fs';
+import { TD3Board } from './td3emu.mjs';
+const require = createRequire(import.meta.url);
+const MUnicorn = require('/workspace/td3-re/unicorn.js/dist/unicorn_arm.js');
+const uc = await MUnicorn();
+const image = fs.readFileSync('/workspace/td3-re/fw/td3_1.3.7_app.bin');
+const b = new TD3Board(uc);
+b.init(image, { log: console.log });
+console.log('before', b.systick.rvr);
+b.onWritePpb(0xE000E014, 4, 0x12345);
+console.log('after', b.systick.rvr, JSON.stringify(b.systick));
+console.log(Object.getOwnPropertyNames(Object.getPrototypeOf(b)).includes('onWritePpb'));
+console.log(b.onWritePpb === TD3Board.prototype.onWritePpb);

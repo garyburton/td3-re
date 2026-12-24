@@ -1,0 +1,20 @@
+# build outputs / local state
+build/
+node_modules/
+ghidra_proj/
+unicorn.js/
+__pycache__/
+*.pyc
+
+# one-off bring-up and reverse-engineering harnesses kept only on the bench
+/boot*.mjs
+/p[0-9]*.mjs
+/p7.out
+/probe.mjs
+/run3.mjs
+/step*.mjs
+/t_*.mjs
+/trace.mjs
+/irqtest.*
+/package.json
+/package-lock.json

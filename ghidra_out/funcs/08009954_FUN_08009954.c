@@ -1,0 +1,22 @@
+// 08009954 FUN_08009954
+
+void FUN_08009954(void)
+
+{
+  int iVar1;
+  
+  FUN_0800b9b4(0x512);
+  FUN_0800ba08(DAT_080099b4);
+  FUN_0800b9b4(0x50c);
+  FUN_0800c114();
+  iVar1 = DAT_080099b8;
+  FUN_0800b432(DAT_080099b8,1,0,0x100);
+  FUN_0800b47a(iVar1,0,3,0x100);
+  *(undefined4 *)(DAT_080099b8 + 0x28) = 0x100;
+  FUN_0800cad4(*DAT_080099bc,1);
+  FUN_0800b5e8(0x500);
+  FUN_0800b568(0x43,2);
+  return;
+}
+
+
