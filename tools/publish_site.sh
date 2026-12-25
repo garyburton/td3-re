@@ -14,6 +14,12 @@ cp "$ROOT/site/notes/index.html" "$OUT/notes/index.html"
 TD3BASE="$(cd "$ROOT/../td3-base" && pwd)"
 cp "$TD3BASE/web/ui/index.html" "$OUT/emu/index.html"
 cp "$TD3BASE/web/ui/panel.css" "$TD3BASE/web/ui/panel.js" "$TD3BASE/web/ui/handlers.js" "$OUT/emu/"
+python3 - "$OUT/emu/handlers.js" <<'PY'
+import sys
+p=sys.argv[1]; s=open(p).read()
+s=s.replace('const useStock = qs.has("stock") || (window.TD3_DEFAULT_STOCK && !qs.has("base"));', 'const useStock = true; // stock-only site: no engine switching')
+open(p,'w').write(s)
+PY
 cp -R "$TD3BASE/web/ui/fonts" "$OUT/emu/fonts"
 cp "$ROOT/web/td3emu.js" "$ROOT/web/snapshot.json" "$ROOT/web/stock.bin" "$ROOT/web/unicorn_arm.js" "$OUT/emu/"
 mkdir -p "$OUT/emu/audio"
