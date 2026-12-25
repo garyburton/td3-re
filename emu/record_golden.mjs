@@ -97,7 +97,7 @@ function press(b, id, hold = 100, gap = 60) { b.setKey(id, 1); pump(b, hold); b.
     format: 'td3-base golden trace v1',
     scenario: 'panel_pitch',
     description: 'PATTERN WRITE panel script: PITCH MODE note entry (C,D,E), DOWN/UP octave modifiers, TIME MODE, WRITE/NEXT, ACCENT/UP/DOWN time entry, FUNCTION, ACCENT/SLIDE section',
-    units_per_ms: 1, unit_cycles: UNIT,
+    units_per_ms: 2, led_flash_mask: '0x400000', unit_cycles: UNIT,
     knobs: { bpm: 101, group: '0x400', mode: '0x200' },
     steps,
     eeprom: 'eeprom_panel.bin',
@@ -122,7 +122,7 @@ function press(b, id, hold = 100, gap = 60) { b.setKey(id, 1); pump(b, hold); b.
     format: 'td3-base golden trace v1',
     scenario: 'play_pattern',
     description: 'PATTERN PLAY: hold START/STOP ~125 emulated ms then run 1.4 s; records pitch CV, gate PB5, accent PB3, slide PA3, LED word and MIDI OUT bytes',
-    units_per_ms: 1, unit_cycles: UNIT,
+    units_per_ms: 2, led_flash_mask: '0x400000', unit_cycles: UNIT,
     knobs: { bpm: 101, group: '0x400', mode: '0x600' },
     initial,
     press_events: pressEv,
@@ -169,7 +169,10 @@ C port can be compared against it directly:
 - \`midi\` — bytes sent on USART0 (DIN MIDI OUT)
 - \`eeprom\` — sha256 of the whole 64 KB EEPROM; images saved as \`*.bin\`
 
-Time unit: 1 unit = ${UNIT} core cycles (the emulator's "unit"; timestamps in \`u\`).
+Time unit: 1 unit = ${UNIT} core cycles at 168 MHz = **0.5 ms** (2 units/ms); timestamps in \`u\`.
+
+\`led_flash_mask\` lists LED bits that flash with the beat (here \`0x400000\`, the selected
+pattern's LED) and are masked out by \`tools/trace_diff.mjs\`; all other bits must match exactly.
 
 | file | what |
 |---|---|
