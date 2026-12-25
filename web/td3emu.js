@@ -45,6 +45,7 @@ export class TD3Board {
     this.dma = { intf: 0, ch: [0, 1, 2, 3, 4, 5, 6].map(() => ({ ctl: 0, cnt: 0, paddr: 0, maddr: 0, rem: 0 })) };
     this.usart0 = { stat: 0, data: 0, baud: 0, ctl0: 0, ctl1: 0, ctl2: 0, gp: 0 };
     this.usb = new Map();
+    this.usbTx = [];
     this.exti = { regs: {} };
     this.gpio = GPIO_BASES.map(() => ({ ctl: 0, omode: 0, ospd0: 0x0, ospd1: 0, pud: 0, octl: 0, lock: 0, afsel0: 0, afsel1: 0, extIn: 0xffffffff }));
     this.eeprom = new Uint8Array(65536).fill(0xff);
@@ -642,12 +643,49 @@ export class TD3Board {
     if (off === 0x18) { this.usart0.gp = v >>> 0; return; }
   }
 
-  // ---------- USB (stub register file) ----------
+  // ---------- USB MIDI boundary helpers ----------
+  // Mark the firmware's USB device state as configured (host enumerated) so the
+  // USB MIDI class code will transmit replies. Endpoint hardware is not modelled.
+  usbAttach() {
+    const core = this.u32(0x20000574) >>> 0;
+    if (core) this.e.mem_write((core + 0xd) >>> 0, new Uint8Array([3]));
+  }
+
+  // Feed USB-MIDI 4-byte event packets into the firmware's class RX ring
+  // (ring 0x20000724, 1024 bytes; read/write indices u32 at 0x20000324/0x20000328).
+  usbMidiRx(bytes) {
+    if (!bytes || !bytes.length) return;
+    const head = this.u32(0x20000324) >>> 0;
+    let tail = this.u32(0x20000328) >>> 0;
+    const ring = 0x20000724;
+    for (let i = 0; i < bytes.length; i++) {
+      const used = (tail - head) & 0x3ff;
+      if (used >= 0x3ff) break; // ring full
+      this.scratch[0] = bytes[i] & 0xff;
+      this.e.mem_write((ring + (tail & 0x3ff)) >>> 0, this.scratch.subarray(0, 1));
+      tail = (tail + 1) & 0x3ff;
+    }
+    this.w32(0x20000328, tail >>> 0);
+  }
+
+  // ---------- USB (minimal device register file + USB MIDI TX capture) ----------
   usbRead(wa) {
     if (wa === 0x50000010) return this.usb.get(wa) ?? 0; // INTF
     return this.usb.get(wa) ?? 0;
   }
-  usbWrite(wa, v) { this.usb.set(wa, v >>> 0); }
+  usbWrite(wa, v) {
+    wa = wa >>> 0; v = v >>> 0;
+    // FUN_0800c8b0 writes the IN endpoint transfer length to DIEPTSIZ(1) at
+    // 0x50000930 after FUN_080099c0 has copied USB-MIDI packets to 0x200006e4.
+    if (wa === 0x50000930 && (v & 0xffff) > 0) {
+      const len = v & 0xffff;
+      if (len <= 0x400) {
+        const data = this.e.mem_read(0x200006e4, len);
+        for (let i = 0; i < data.length; i++) this.usbTx.push(data[i] & 0xff);
+      }
+    }
+    this.usb.set(wa, v);
+  }
 
   // ---------- PPB (SysTick, SCB/NVIC) ----------
   onReadPpb(addr, size) {
@@ -802,6 +840,7 @@ export class TD3Board {
       insnTotal: this.insnTotal, pending: [...this.pending], scbRegs: this.scbRegs || {},
       regs, ram: b64(new Uint8Array(e.mem_read(0x20000000, 0x8000))),
       scanBlock: this.scanBlock, keys: Array.from(this.keys), midiTx: this.midiTx || [],
+      usbTx: this.usbTx || [],
       midiRxBase: this.midiRxBase, midiRxLen: this.midiRxLen,
     };
   }
@@ -821,6 +860,7 @@ export class TD3Board {
     this.insnTotal = st.insnTotal; this.pending = [...st.pending]; this.scbRegs = st.scbRegs;
     e.mem_write(0x20000000, un64(st.ram));
     if (st.scanBlock !== undefined) { this.scanBlock = st.scanBlock; this.keys = Uint8Array.from(st.keys); this.midiTx = st.midiTx || []; }
+    this.usbTx = st.usbTx ? [...st.usbTx] : [];
     if (st.midiRxBase !== undefined) { this.midiRxBase = st.midiRxBase; this.midiRxLen = st.midiRxLen || 0; }
     else if (this.dma && this.dma.ch && this.dma.ch[2] && this.dma.ch[2].paddr === 0x40013824) {
       this.midiRxLen = this.dma.ch[2].cnt || 300;

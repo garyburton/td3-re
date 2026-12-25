@@ -34,6 +34,8 @@ for (const raw of lines) {
   else if (t[0] === 'wait') actions.push({ op: 'wait', n: Number(t[1]) });
   else if (t[0] === 'adc') actions.push({ op: 'adc', ch: Number(t[1]), val: parseInt(t[2], 16), n: Number(t[3]) });
   else if (t[0] === 'rx') actions.push({ op: 'rx', bytes: t.slice(1).map((x) => parseInt(x, 16) & 0xff) });
+  else if (t[0] === 'urx') actions.push({ op: 'urx', bytes: t.slice(1).map((x) => parseInt(x, 16) & 0xff) });
+  else if (t[0] === 'usbcfg') actions.push({ op: 'usbcfg' });
   else throw new Error('bad script line: ' + raw);
 }
 if (!init) init = { bpm: 1527, group: 0x400, mode: 0x200 };
@@ -46,6 +48,7 @@ if (eeFile) b.eeprom = new Uint8Array(fs.readFileSync(path.join(outDir, eeFile))
 b.adcChannels[0] = init.bpm; b.adcChannels[1] = init.group; b.adcChannels[2] = init.mode;
 for (let i = 0; i < 150; i++) b.runCycles(UNIT);
 b.midiTx.length = 0;
+b.usbTx.length = 0;
 
 function observe() {
   const octlB = b.gpio[1].octl >>> 0;
@@ -62,6 +65,7 @@ const initial = observe();
 const events = [];
 let prev = { ...initial };
 let midiLen = 0;
+let usbLen = 0;
 let u = 0;
 let t0 = Date.now();
 function runUnits(n) {
@@ -74,6 +78,7 @@ function runUnits(n) {
     if (o.slide !== prev.slide) events.push({ u, slide: o.slide });
     if (o.led !== prev.led) events.push({ u, led: o.led });
     while (midiLen < b.midiTx.length) { events.push({ u, midi: b.midiTx[midiLen].toString(16).padStart(2, '0') }); midiLen++; }
+    while (usbLen < b.usbTx.length) { events.push({ u, usb: b.usbTx[usbLen].toString(16).padStart(2, '0') }); usbLen++; }
     prev = o;
     u++;
   }
@@ -85,6 +90,8 @@ for (const a of actions) {
   else if (a.op === 'wait') runUnits(a.n);
   else if (a.op === 'adc') { b.adcChannels[a.ch] = a.val; runUnits(a.n); }
   else if (a.op === 'rx') b.midiRx(a.bytes);
+  else if (a.op === 'urx') b.usbMidiRx(a.bytes);
+  else if (a.op === 'usbcfg') b.usbAttach();
 }
 const final = observe();
 console.log(`recorded ${scenario} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${u} units, ${events.length} events`);
