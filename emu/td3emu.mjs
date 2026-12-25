@@ -22,6 +22,142 @@ const TIMER_BASES = {
 
 const GPIO_BASES = [0x48000000, 0x48000400, 0x48000800, 0x48000c00, 0x48001400]; // A B C D F
 
+// Minimal DWC2-style USB device controller model, used to run the stock USB
+// stack through real reset/ENUMDONE/EP0 interrupt paths during enumeration.
+class UsbDeviceController {
+  constructor(b) {
+    this.b = b;
+    this.regs = new Map();
+    for (const [k, v] of b.usb) this.regs.set(k >>> 0, v >>> 0);
+    this.regs.set(0x50000014, 0);        // GINTSTS: device mode
+    this.regs.set(0x50000810, 0xb);      // DIEPMSK
+    this.regs.set(0x50000814, 0xb);      // DOEPMSK
+    for (let ep = 0; ep < 4; ep++) this.regs.set((0x50000918 + ep * 0x20) >>> 0, 0x40); // DTXFSTS
+    this.pendIn = 0;
+    this.pendOut = 0;
+    this.fifo = [[], [], [], []];        // per-endpoint IN FIFO word queues
+    const uc = b.uc, e = b.e;
+    // The stock USB reset callback busy-waits on the TIMER16 mailbox 0x2000002c
+    // inside the USB ISR; Unicorn cannot nest that IRQ, so complete it at the
+    // stock wait-loop instructions.
+    e.hook_add(uc.HOOK_CODE, () => { b.w32(0x2000002c, 0); }, null, 0x800b0a8, 0x800b0a9);
+    e.hook_add(uc.HOOK_CODE, () => { b.w32(0x2000002c, 0); }, null, 0x800b010, 0x800b011);
+  }
+  read(wa) {
+    wa = wa >>> 0;
+    if (wa === 0x50000818) return (this.regs.get(wa) ?? 0) >>> 0;
+    if (wa === 0x5000081c) return (this.pendIn | this.pendOut) >>> 0;
+    if (wa >= 0x50001000 && wa < 0x50004000) {
+      const ep = (wa - 0x50001000) >> 12;
+      return (this.fifo[ep].shift() ?? 0) >>> 0;
+    }
+    return (this.regs.get(wa) ?? 0) >>> 0;
+  }
+  write(wa, v) {
+    wa = wa >>> 0; v = v >>> 0;
+    this.b.captureUsbMidiTx(wa, v);
+    if (wa >= 0x50001000 && wa < 0x50004000) {
+      const ep = (wa - 0x50001000) >> 12;
+      this.fifo[ep].push(v >>> 0);
+      return;
+    }
+    if (wa >= 0x50000908 && wa < 0x50000b80 &&
+        (((wa - 0x900) % 0x20 === 8) || ((wa - 0xb00) % 0x20 === 8))) {
+      const old = this.regs.get(wa) ?? 0;
+      this.regs.set(wa, old & ~v);
+      return;
+    }
+    if (wa === 0x50000014) { const old = this.regs.get(wa) ?? 0; this.regs.set(wa, old & ~v); return; }
+    if (wa === 0x50000010) { this.regs.set(wa, v & ~0x20); return; }
+    this.regs.set(wa, v);
+    if (wa === 0x50000834) { // DIEPEMPMSK -> TXFEMP IRQ for enabled IN endpoints
+      for (let ep = 0; ep < 4; ep++) {
+        if (v & (1 << ep)) {
+          const a = (0x50000908 + ep * 0x20) >>> 0;
+          this.regs.set(a, ((this.regs.get(a) ?? 0) | 0x80) >>> 0);
+          this.pendIn |= 1 << ep;
+          this.regs.set(0x50000014, ((this.regs.get(0x50000014) ?? 0) | 0x40000) >>> 0);
+          this.b.pend(67);
+        }
+      }
+    }
+  }
+  raise(mask) {
+    this.regs.set(0x50000014, ((this.regs.get(0x50000014) ?? 0) | mask) >>> 0);
+    this.b.pend(67);
+  }
+  resetBus() { this.raise(0x800); }
+  enumDone() { this.raise(0x1000); }
+  run(n) {
+    for (let i = 0; i < n; i++) {
+      if (!this.b.runCycles(84000)) {
+        if (!/ISR_TIMEOUT/.test(String(this.b.lastError))) break;
+        break;
+      }
+    }
+  }
+  core() { return this.b.u32(0x20000574) >>> 0; }
+  coreState() { return this.b.e.mem_read(this.core(), 0x20)[0xe]; }
+  sendSetup(pkt) {
+    const c = this.core();
+    this.b.e.mem_write((c + 0x24) >>> 0, Uint8Array.from(pkt));
+    this.regs.set(0x50000b08, ((this.regs.get(0x50000b08) ?? 0) | 8) >>> 0);
+    this.pendOut |= 1 << 16;
+    this.raise(0x80000);
+    this.run(5);
+  }
+  ackIn(ep = 0) {
+    const a = (0x50000908 + ep * 0x20) >>> 0;
+    this.regs.set(a, ((this.regs.get(a) ?? 0) | 1) >>> 0);
+    this.pendIn |= 1 << ep;
+    this.raise(0x40000);
+    this.run(4);
+  }
+  ackOut(ep = 0) {
+    const a = (0x50000b08 + ep * 0x20) >>> 0;
+    this.regs.set(a, ((this.regs.get(a) ?? 0) | 1) >>> 0);
+    this.pendOut |= 1 << (16 + ep);
+    this.raise(0x80000);
+    this.run(4);
+  }
+  pendingBytes(ep = 0) {
+    const q = this.fifo[ep], out = [];
+    while (q.length) {
+      const w = q.shift();
+      out.push(w & 255, (w >>> 8) & 255, (w >>> 16) & 255, (w >>> 24) & 255);
+    }
+    return out;
+  }
+  ctrlIn(setup, wlen) {
+    this.fifo[0] = [];
+    this.sendSetup(setup);
+    const out = [];
+    let pending = [];
+    let guard = 0;
+    while (guard++ < 30) {
+      this.run(2);
+      pending.push(...this.pendingBytes(0));
+      const state = this.coreState();
+      const xfer = (this.regs.get(0x50000910) ?? 0) & 0x7f;
+      if (xfer > 0 && pending.length >= xfer && state === 2) {
+        out.push(...pending.splice(0, xfer));
+        this.ackIn(0);
+        this.run(2);
+        pending.push(...this.pendingBytes(0));
+        if (out.length >= wlen) break;
+      } else if (state === 5) break;
+    }
+    if (this.coreState() === 5) this.ackOut(0);
+    return out;
+  }
+  ctrlNoData(setup) {
+    this.sendSetup(setup);
+    const stt = this.coreState();
+    if (stt === 4) { this.run(3); this.ackIn(0); }
+    else if (stt === 5) this.ackOut(0);
+  }
+}
+
 export class TD3Board {
   constructor(ucModule) {
     this.uc = ucModule;
@@ -651,6 +787,28 @@ export class TD3Board {
     if (core) this.e.mem_write((core + 0xd) >>> 0, new Uint8Array([3]));
   }
 
+  // ---------- USB DWC2-style device controller + host enumeration ----------
+  // Installed by usbEnumerate(); drives the stock USB ISR/stack through reset,
+  // ENUMDONE and EP0 control transfers using real setup/interrupt paths.
+  usbEnumerate() {
+    if (!this.usbDev) this.usbDev = new UsbDeviceController(this);
+    const d = this.usbDev;
+    const push = (arr) => { for (const x of arr) this.usbTx.push(x & 0xff); };
+    d.resetBus(); d.run(5);
+    d.enumDone(); d.run(10);
+    const req = (setup, wlen) => push(d.ctrlIn(setup, wlen));
+    req([0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 18, 0x00], 18);
+    req([0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 9, 0x00], 9);
+    req([0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x65, 0x00], 0x65);
+    req([0x80, 0x06, 0x00, 0x03, 0x09, 0x04, 4, 0x00], 4);
+    req([0x80, 0x06, 0x01, 0x03, 0x09, 0x04, 0x80, 0x00], 0x80);
+    req([0x80, 0x06, 0x02, 0x03, 0x09, 0x04, 0x80, 0x00], 0x80);
+    req([0x80, 0x06, 0x03, 0x03, 0x09, 0x04, 0x80, 0x00], 0x80);
+    d.ctrlNoData([0x00, 0x05, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    d.ctrlNoData([0x00, 0x09, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    req([0x80, 0x08, 0x00, 0x00, 0x00, 0x00, 1, 0x00], 1);
+  }
+
   // Feed USB-MIDI 4-byte event packets into the firmware's class RX ring
   // (ring 0x20000724, 1024 bytes; read/write indices u32 at 0x20000324/0x20000328).
   usbMidiRx(bytes) {
@@ -668,13 +826,19 @@ export class TD3Board {
     this.w32(0x20000328, tail >>> 0);
   }
 
-  // ---------- USB (minimal device register file + USB MIDI TX capture) ----------
+  // ---------- USB (device register file / DWC2 model + USB MIDI TX capture) ----------
   usbRead(wa) {
+    if (this.usbDev) return this.usbDev.read(wa);
     if (wa === 0x50000010) return this.usb.get(wa) ?? 0; // INTF
     return this.usb.get(wa) ?? 0;
   }
   usbWrite(wa, v) {
     wa = wa >>> 0; v = v >>> 0;
+    if (this.usbDev) { this.usbDev.write(wa, v); return; }
+    this.captureUsbMidiTx(wa, v);
+    this.usb.set(wa, v);
+  }
+  captureUsbMidiTx(wa, v) {
     // FUN_0800c8b0 writes the IN endpoint transfer length to DIEPTSIZ(1) at
     // 0x50000930 after FUN_080099c0 has copied USB-MIDI packets to 0x200006e4.
     if (wa === 0x50000930 && (v & 0xffff) > 0) {
@@ -684,7 +848,6 @@ export class TD3Board {
         for (let i = 0; i < data.length; i++) this.usbTx.push(data[i] & 0xff);
       }
     }
-    this.usb.set(wa, v);
   }
 
   // ---------- PPB (SysTick, SCB/NVIC) ----------

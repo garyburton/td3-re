@@ -23,12 +23,12 @@ void FUN_0800c760(int param_1,int param_2)
   iVar7 = uVar6 * 0x20;
   param_1 = param_1 + uVar6 * 0x18;
   if (-1 < (char)bVar2) {
-    uVar6 = *(uint *)(iVar7 + 0x50000b00);
+    uVar6 = *(uint *)(&DAT_50000b00 + iVar7);
     uVar9 = uVar9 << 0x10;
     puVar8 = (undefined1 *)(param_1 + 0x9c);
   }
   else {
-    uVar6 = *(uint *)(iVar7 + 0x50000900);
+    uVar6 = *(uint *)(&DAT_50000900 + iVar7);
     puVar8 = (undefined1 *)(param_1 + 0x3c);
   }
   bVar3 = -1 >= (char)bVar2;
@@ -41,10 +41,10 @@ void FUN_0800c760(int param_1,int param_2)
     uVar6 = uVar5 | 0x10008000;
   }
   if (bVar3) {
-    *(uint *)(iVar7 + 0x50000900) = uVar6;
+    *(uint *)(&DAT_50000900 + iVar7) = uVar6;
   }
   else if (!bVar3) {
-    *(uint *)(iVar7 + 0x50000b00) = uVar6;
+    *(uint *)(&DAT_50000b00 + iVar7) = uVar6;
   }
   puVar4 = DAT_0800c7ec;
   *(uint *)(puVar8 + 4) = uVar11;

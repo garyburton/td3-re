@@ -15,7 +15,7 @@ void FUN_0800c7f0(int param_1,uint param_2,undefined4 param_3,int param_4)
   iVar4 = param_2 * 0x20;
   *(int *)(param_1 + 0xa8) = param_4;
   *(undefined4 *)(param_1 + 0xac) = 0;
-  uVar1 = *(uint *)(iVar4 + 0x50000b00);
+  uVar1 = *(uint *)(&DAT_50000b00 + iVar4);
   iVar5 = *(int *)(param_1 + 0xa8);
   uVar3 = *(uint *)(&DAT_50000b10 + iVar4) & 0xfff80000 & DAT_0800c86c;
   if ((iVar5 == 0) || (param_2 == 0)) {
@@ -35,7 +35,7 @@ void FUN_0800c7f0(int param_1,uint param_2,undefined4 param_3,int param_4)
       uVar1 = uVar1 | 0x20000000;
     }
   }
-  *(uint *)(iVar4 + 0x50000b00) = uVar1 | 0x84000000;
+  *(uint *)(&DAT_50000b00 + iVar4) = uVar1 | 0x84000000;
   return;
 }
 

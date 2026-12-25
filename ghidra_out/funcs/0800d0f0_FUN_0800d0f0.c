@@ -31,13 +31,11 @@ void FUN_0800d0f0(int param_1,byte *param_2,undefined4 param_3,undefined4 param_
           return;
         }
       }
-LAB_0800c68c:
-      FUN_0800c870(param_1,0x80,param_3,param_4);
-      FUN_0800c870(param_1,0);
-      FUN_0800c414(param_1);
+LAB_0800d140:
+      FUN_0800c68c(param_1,param_2,param_3,param_4);
       return;
     }
-    if (bVar1 != 2) goto LAB_0800c68c;
+    if (bVar1 != 2) goto LAB_0800d140;
     if (*(char *)(param_1 + 0xd) == '\x02') {
       return;
     }

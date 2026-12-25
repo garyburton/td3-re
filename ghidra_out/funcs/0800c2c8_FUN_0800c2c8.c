@@ -41,17 +41,17 @@ undefined4 FUN_0800c2c8(char *param_1,undefined4 param_2,int param_3,int param_4
   puVar1[7] = 0;
   for (uVar2 = 0; uVar2 < (byte)param_1[4]; uVar2 = uVar2 + 1) {
     iVar4 = uVar2 * 0x20;
-    if (*(int *)(iVar4 + 0x50000900) < 0) {
-      *(uint *)(iVar4 + 0x50000900) = *(uint *)(iVar4 + 0x50000900) | 0x48000000;
+    if (*(int *)(&DAT_50000900 + iVar4) < 0) {
+      *(uint *)(&DAT_50000900 + iVar4) = *(uint *)(&DAT_50000900 + iVar4) | 0x48000000;
     }
     else {
-      *(undefined4 *)(iVar4 + 0x50000900) = 0;
+      *(undefined4 *)(&DAT_50000900 + iVar4) = 0;
     }
-    if (*(int *)(iVar4 + 0x50000b00) < 0) {
-      *(uint *)(iVar4 + 0x50000b00) = *(uint *)(iVar4 + 0x50000b00) | 0x48000000;
+    if (*(int *)(&DAT_50000b00 + iVar4) < 0) {
+      *(uint *)(&DAT_50000b00 + iVar4) = *(uint *)(&DAT_50000b00 + iVar4) | 0x48000000;
     }
     else {
-      *(undefined4 *)(iVar4 + 0x50000b00) = 0;
+      *(undefined4 *)(&DAT_50000b00 + iVar4) = 0;
     }
     *(undefined4 *)(iVar4 + 0x50000910) = 0;
     *(undefined4 *)(&DAT_50000b10 + iVar4) = 0;
