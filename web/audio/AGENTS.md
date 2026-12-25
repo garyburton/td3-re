@@ -132,7 +132,7 @@ You own:
 - the audio-related addition to `tools/publish_site.sh` (copy `web/audio/` to the site)
 
 Do **not** alter:
-- `web/td3emu.js`, `web/td3emu.mjs`, `web/snapshot.json`, `web/stock.bin`,
+- `web/td3emu.js`, `web/snapshot.json`, `web/stock.bin`,
   `web/unicorn_arm.js`, firmware/image files, or `/workspace/td3-base` parity code.
 - `web/ui/panel.js`, `index.html`, SVG/panel visuals, key ids, ADC mappings, LED code, or
   `TD3Handlers` button/selector behavior (except passing analog knob/switch changes into your
