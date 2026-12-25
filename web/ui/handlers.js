@@ -274,21 +274,29 @@ function frame() {
 
 async function start() {
   try {
-    await loadScript(new URL(assetBase + "unicorn_arm.js", location.href).href);
-    if (!window.MUnicorn) throw new Error("MUnicorn missing from unicorn_arm.js");
-    const { TD3Board } = await import(new URL(assetBase + "td3emu.js", location.href).href);
-    const [imgBuf, snapResp] = await Promise.all([
-      fetch(assetBase + "stock.bin", { cache: "no-cache" }),
-      fetch(assetBase + "snapshot.json", { cache: "no-cache" }),
-    ]);
-    if (!imgBuf.ok) throw new Error("stock.bin HTTP " + imgBuf.status);
-    if (!snapResp.ok) throw new Error("snapshot.json HTTP " + snapResp.status);
-    const img = new Uint8Array(await imgBuf.arrayBuffer());
-    snapshot = await snapResp.json();
-    uc = await window.MUnicorn();
-    board = new TD3Board(uc);
-    board.init(img, { log: (m) => console.log("[board]", m) });
-    board.loadState(JSON.parse(JSON.stringify(snapshot)));
+    const useStock = new URLSearchParams(location.search).has("stock");
+    if (!useStock) {
+      const { createEngine } = await import(new URL(assetBase + "td3-engine.js", location.href).href);
+      board = await createEngine({
+        moduleUrl: new URL(assetBase + "td3-web.mjs", location.href).href,
+      });
+    } else {
+      await loadScript(new URL(assetBase + "unicorn_arm.js", location.href).href);
+      if (!window.MUnicorn) throw new Error("MUnicorn missing from unicorn_arm.js");
+      const { TD3Board } = await import(new URL(assetBase + "td3emu.js", location.href).href);
+      const [imgBuf, snapResp] = await Promise.all([
+        fetch(assetBase + "stock.bin", { cache: "no-cache" }),
+        fetch(assetBase + "snapshot.json", { cache: "no-cache" }),
+      ]);
+      if (!imgBuf.ok) throw new Error("stock.bin HTTP " + imgBuf.status);
+      if (!snapResp.ok) throw new Error("snapshot.json HTTP " + snapResp.status);
+      const img = new Uint8Array(await imgBuf.arrayBuffer());
+      snapshot = await snapResp.json();
+      uc = await window.MUnicorn();
+      board = new TD3Board(uc);
+      board.init(img, { log: (m) => console.log("[board]", m) });
+      board.loadState(JSON.parse(JSON.stringify(snapshot)));
+    }
     window.board = board;
     applyAdc();
     // Keys pressed while the engine was loading become live now.
