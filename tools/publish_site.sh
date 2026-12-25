@@ -13,6 +13,15 @@ cp "$ROOT/site/index.html" "$OUT/index.html"
 cp "$ROOT/site/notes/index.html" "$OUT/notes/index.html"
 TD3BASE="$(cd "$ROOT/../td3-base" && pwd)"
 cp "$TD3BASE/web/ui/index.html" "$OUT/emu/index.html"
+SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"
+python3 - "$OUT/emu/index.html" "$SHA" <<'PY'
+import sys
+p, v = sys.argv[1], sys.argv[2]
+s = open(p).read()
+for f in ("panel.css", "handlers.js", "panel.js"):
+    s = s.replace(f'"{f}"', f'"{f}?v={v}"')
+open(p, "w").write(s)
+PY
 cp "$TD3BASE/web/ui/panel.css" "$TD3BASE/web/ui/panel.js" "$TD3BASE/web/ui/handlers.js" "$OUT/emu/"
 python3 - "$OUT/emu/handlers.js" <<'PY'
 import sys
