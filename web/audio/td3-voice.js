@@ -49,7 +49,8 @@
  *     cv:      raw TIMER1 count (0..65535); 6120 = C2 (65.406 Hz), ~255/semitone.
  *     gate:    0 or 1 — note on/off.
  *     accent:  0 or 1 — accent active-high for the current note.
- *     slide:   0 or 1 — portamento / glide (no envelope retrigger).
+ *     slide:   0 or 1 — portamento / glide (no envelope retrigger; envelope
+ *                        held at a 0.85 floor so slides stay audible).
  *   // Any subset of keys; missing keys keep their last value.
  *
  *   voice.processSample() → Float32 sample in [-1, 1] (soft-clipped).
@@ -182,10 +183,13 @@ export class TD3Voice {
     this._dcY = 0.0;
 
     // ---- glide coefficient (pre-computed) ----
-    // ~25 ms time constant: a slide reaches the target note in ~70 ms (the
-    // 303/TD-3 slide is a short smear, not a slow portamento).  80 ms tau made
-    // slides read as a second gliding voice.
-    this._glideCoeff = smoothCoeff(sampleRate, 0.025);
+    // ~12 ms time constant: a slide reaches the target note in ~35 ms (the
+    // 303/TD-3 slide is a short smear, not a slow portamento).
+    this._glideCoeff = smoothCoeff(sampleRate, 0.012);
+
+    // ---- accent gain smoother (avoids a click when accent switches mid-note) ----
+    this._accentGain = 1.0;
+    this._accentCoeff = smoothCoeff(sampleRate, 0.006);
   }
 
   // -----------------------------------------------------------------------
@@ -304,6 +308,7 @@ export class TD3Voice {
     }
     this._g = 0.0;
     this._resAmount = 0.0;
+    this._accentGain = 1.0;
   }
 
   // -----------------------------------------------------------------------
@@ -347,8 +352,6 @@ export class TD3Voice {
       } else {
         // Slide/legato: frequency glides, no envelope retrigger
         // (current freq continues smoothing toward target)
-        // If envelope was fully decayed, gently re-open it
-        if (this._env < 0.01) this._envTarget = 0.3;
       }
     }
 
@@ -375,6 +378,13 @@ export class TD3Voice {
     const decayBase = 0.02 + 3.0 * decayKnob;
     // Accent shortens decay
     const decayTime = isAccented ? decayBase * 0.6 : decayBase;
+
+    // Slide/legato notes don't retrigger the envelope, but they must not
+    // sink into a quiet ghost either: keep a floor under the envelope while
+    // the slide pin is asserted with the gate open.
+    if (gate && this._slide && this._envTarget < 0.85 && this._env < 0.85) {
+      this._envTarget = 0.85;
+    }
 
     // Envelope state machine: attack → decay (gate on) or release (gate off)
     // _envTarget is 1.0 during attack, 0.0 otherwise
@@ -519,7 +529,11 @@ export class TD3Voice {
     const isAccented = this._accentPin;
     // Normal level at 0.55, accent boosts toward 1.0
     const accAmt = 0.55 + 0.45 * accentKnob;
-    return isAccented ? accAmt * this._env : 0.55 * this._env;
+    // Smooth the accent gain switch (~6 ms) so switching accent with the gate
+    // open (e.g. a legato/slide step) doesn't produce a click.
+    const target = isAccented ? accAmt / 0.55 : 1.0;
+    this._accentGain += this._accentCoeff * (target - this._accentGain);
+    return 0.55 * this._accentGain * this._env;
   }
 
   // -----------------------------------------------------------------------
