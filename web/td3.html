@@ -358,9 +358,11 @@ let lastInsn = 0, lastT = performance.now();
 function frame() {
   if (!running) return;
   const t0 = performance.now();
+  board.setWatchdog(500);
   while (performance.now() - t0 < 9) {
     if (!board.runCycles(20000)) { log('stop: ' + board.lastError); running = false; break; }
   }
+  board.setWatchdog(0);
   // UI update
   const pc = board.pc();
   $('pc').textContent = '0x' + pc.toString(16);

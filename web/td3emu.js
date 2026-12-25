@@ -712,12 +712,20 @@ export class TD3Board {
     e.reg_write_i32(uc.ARM_REG_PC, this.pcv);
   }
 
+  // Optional wall-clock watchdog: setWatchdog(ms) makes runCycles() abort with lastError='watchdog…'
+  setWatchdog(ms) { this.watchdogAt = ms ? Date.now() + ms : 0; }
+
   // ---------- run loop ----------
   // run `cycles` core cycles of main-thread execution (approximate: 1 insn = 1 cycle)
   runCycles(cycles) {
     const e = this.e;
     let left = cycles;
     while (left > 0) {
+      if (this.watchdogAt && Date.now() > this.watchdogAt) {
+        this.watchdogAt = 0;
+        this.lastError = 'watchdog: runCycles exceeded wall-clock budget at pc ' + this.pcv.toString(16);
+        return false;
+      }
       const step = Math.min(left, 20000);
       try {
         e.emu_start(this.pcv, 0, 0, step);
