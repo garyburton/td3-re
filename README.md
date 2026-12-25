@@ -21,7 +21,7 @@ update, decoded to a 45,764-byte flat image (`fw/td3_1.3.7_app.bin`, sha256
 | `emu/run.mjs`, `mksnap.mjs` | cold-boot timing dump and snapshot builder |
 | `emu/record_*.mjs` | golden-trace recorders used by `td3-base` parity |
 | `emu/dis.py` | small binary disassembly helper |
-| `web/` | browser assets: `ui/` front panel, `audio/` worklet voice, `td3emu.js`, `unicorn_arm.js`, `snapshot.json`, `stock.bin` |
+| `web/` | stock-fallback assets: `td3emu.js`, `unicorn_arm.js`, `snapshot.json`, `stock.bin`; shared front panel (`ui/`) and audio worklet (`audio/`) live in `td3-base/web/` |
 | `web/td3.html` | stock-emulator debug page (keys/ADC/MIDI dump) |
 | `site/`, `tools/publish_site.sh` | GitHub Pages landing/notes and site publisher |
 | `pr2344.diff`, `pr2459.diff` | Unicorn ARM Thumb IT-state fixes used to build `unicorn_arm.js` (bench runtime `unicorn.js/` is ignored, not committed) |
@@ -76,10 +76,9 @@ Board model specifics (stock fallback and golden-trace oracle):
 
 ## Browser pages
 
-- `web/ui/` — front-panel emulator (SVG panel + hit targets), driven by `web/ui/handlers.js`.
-  Uses `assetBase` `./` on the published site and `../` locally; ships `td3-web.mjs/.wasm`,
-  `td3-engine.js`, and the stock fallback assets (`td3emu.js`, `snapshot.json`, `stock.bin`,
-  `unicorn_arm.js`).
+- Shared front panel/audio (`web/ui/`, `web/audio/`) and the site publisher/template live in
+  `td3-base`; `td3-re/tools/publish_site.sh` packages them with this repo's landing/notes and
+  stock fallback assets (`td3emu.js`, `snapshot.json`, `stock.bin`, `unicorn_arm.js`).
 - `web/td3.html` — stock-emulator debug page (ADC selector, keys, MIDI OUT display).
 - `site/` — landing page and RE notes, published by `tools/publish_site.sh` (which also builds
   `td3-base --web` and copies the engine/wasm into the site).
