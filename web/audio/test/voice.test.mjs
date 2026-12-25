@@ -363,24 +363,92 @@ test('higher cutoff raises high-frequency energy', () => {
 // 7. High resonance gives strong resonant / self-oscillating peak
 // ===========================================================================
 
-test('high resonance produces strong spectral peak', () => {
+test('high resonance produces strong spectral peak near cutoff', () => {
   const v = new TD3Voice(SR);
-  v.setParams({ cutoff: 0.5, resonance: 0.9, envelope: 0, decay: 0.5,
-                level: 1, volume: 0.7, tune: 0.5, waveform: 0 });
 
+  // Helper: measure spectral energy at a given frequency via Goertzel-like DFT
+  function energyAt(buf, f) {
+    let re = 0, im = 0;
+    const omega = 2 * Math.PI * f / SR;
+    for (let i = 0; i < buf.length; i++) {
+      const t = i * omega;
+      re += buf[i] * Math.cos(t);
+      im += buf[i] * Math.sin(t);
+    }
+    return re * re + im * im;
+  }
+
+  // Test at two cutoff positions
+  const cutoffs = [0.3, 0.7];
+
+  for (const c of cutoffs) {
+    const expectedCutoff = 30 * Math.pow(400, c); // Hz
+
+    // High resonance
+    v.reset();
+    v.setParams({ cutoff: c, resonance: 0.9, envelope: 0, decay: 0.5,
+                  level: 1, volume: 0.7, tune: 0.5, waveform: 0 });
+    v.setPins({ cv: 6120, gate: 1, accent: 0, slide: 0 });
+    const bufHi = v.render(Math.round(0.2 * SR));
+    const steadyHi = bufHi.slice(Math.round(0.03 * SR));
+
+    // Low resonance
+    v.reset();
+    v.setParams({ cutoff: c, resonance: 0.0, envelope: 0, decay: 0.5,
+                  level: 1, volume: 0.7, tune: 0.5, waveform: 0 });
+    v.setPins({ cv: 6120, gate: 1, accent: 0, slide: 0 });
+    const bufLo = v.render(Math.round(0.2 * SR));
+    const steadyLo = bufLo.slice(Math.round(0.03 * SR));
+
+    // Measure energy at the fundamental (65.4 Hz) and near the cutoff
+    const fund = 65.406;
+    const nearCutoff = expectedCutoff;
+
+    const fundHi = energyAt(steadyHi, fund);
+    const cutHi  = energyAt(steadyHi, nearCutoff);
+    const fundLo = energyAt(steadyLo, fund);
+    const cutLo  = energyAt(steadyLo, nearCutoff);
+
+    // Ratio of cutoff-energy to fundamental-energy should be higher at high resonance
+    const ratioHi = (fundHi > 1e-20) ? cutHi / fundHi : cutHi;
+    const ratioLo = (fundLo > 1e-20) ? cutLo / fundLo : cutLo;
+
+    console.log(`    cutoff=${c} (~${expectedCutoff.toFixed(0)} Hz):`);
+    console.log(`      res=0.9  fundE=${fundHi.toExponential(3)} cutE=${cutHi.toExponential(3)} ratio=${ratioHi.toExponential(3)}`);
+    console.log(`      res=0.0  fundE=${fundLo.toExponential(3)} cutE=${cutLo.toExponential(3)} ratio=${ratioLo.toExponential(3)}`);
+
+    assert(ratioHi > ratioLo * 2,
+      `cutoff=${c}: resonance boosts spectral energy near cutoff (ratioHi=${ratioHi.toExponential(3)} > ratioLo=${ratioLo.toExponential(3)})`);
+  }
+});
+
+test('self-oscillation at high resonance stays bounded and near cutoff', () => {
+  const v = new TD3Voice(SR);
+
+  // Push resonance very high (near self-oscillation) at a known cutoff
+  v.setParams({ cutoff: 0.5, resonance: 0.98, envelope: 0, decay: 0.5,
+                level: 0.5, volume: 0.3, tune: 0.5, waveform: 0 });
   v.setPins({ cv: 6120, gate: 1, accent: 0, slide: 0 });
-  const buf = v.render(Math.round(0.2 * SR));
-  const steady = buf.slice(Math.round(0.03 * SR));
 
-  // Find the strongest frequency in the output
-  // Test a range of frequencies around the cutoff
-  const cutoffHz = 30 * Math.pow(400, 0.5); // ~600 Hz at cutoff=0.5
-  const testFreqs = [];
-  for (let f = 30; f <= 3000; f += 30) testFreqs.push(f);
+  // Render long enough for oscillation to build up
+  const buf = v.render(Math.round(0.5 * SR));
+  const steady = buf.slice(Math.round(0.2 * SR)); // skip initial transient
 
+  // Must be bounded (no NaN, no blowup)
+  for (const s of steady) {
+    assert(isFinite(s) && !isNaN(s), 'self-oscillation sample is finite');
+  }
+
+  const p = peak(steady);
+  console.log(`    Self-oscillation peak: ${p.toFixed(4)} (must be ≤ 1.0)`);
+  assert(p <= 1.0, `self-oscillation peak ${p.toFixed(4)} ≤ 1.0`);
+  assert(p > 0.01, `self-oscillation produces audible output (peak=${p.toFixed(4)})`);
+
+  // Find the dominant frequency of the self-oscillation
+  const expectedCutoff = 30 * Math.pow(400, 0.5); // ~600 Hz
   let bestFreq = 0;
   let bestMag = 0;
-  for (const f of testFreqs) {
+  for (let f = 50; f <= 3000; f += 10) {
     let re = 0, im = 0;
     const omega = 2 * Math.PI * f / SR;
     for (let i = 0; i < steady.length; i++) {
@@ -391,32 +459,9 @@ test('high resonance produces strong spectral peak', () => {
     const mag = re * re + im * im;
     if (mag > bestMag) { bestMag = mag; bestFreq = f; }
   }
-
-  console.log(`    Strongest frequency at resonance=0.9: ${bestFreq} Hz (magnitude ${bestMag.toExponential(3)})`);
-
-  // Now compare with low resonance
-  v.reset();
-  v.setParams({ cutoff: 0.5, resonance: 0.0, envelope: 0, decay: 0.5,
-                level: 1, volume: 0.7, tune: 0.5, waveform: 0 });
-  v.setPins({ cv: 6120, gate: 1, accent: 0, slide: 0 });
-  const bufLow = v.render(Math.round(0.2 * SR));
-  const steadyLow = bufLow.slice(Math.round(0.03 * SR));
-
-  let lowBestMag = 0;
-  for (const f of testFreqs) {
-    let re = 0, im = 0;
-    const omega = 2 * Math.PI * f / SR;
-    for (let i = 0; i < steadyLow.length; i++) {
-      const t = i * omega;
-      re += steadyLow[i] * Math.cos(t);
-      im += steadyLow[i] * Math.sin(t);
-    }
-    const mag = re * re + im * im;
-    if (mag > lowBestMag) lowBestMag = mag;
-  }
-
-  console.log(`    Peak magnitude at resonance=0.0: ${lowBestMag.toExponential(3)}`);
-  assert(bestMag > lowBestMag * 3, 'high resonance produces stronger spectral peak');
+  console.log(`    Self-oscillation frequency: ${bestFreq} Hz (expected near ${expectedCutoff.toFixed(0)} Hz)`);
+  assert(bestFreq > expectedCutoff * 0.3 && bestFreq < expectedCutoff * 3,
+    `self-oscillation frequency ${bestFreq} Hz within range of cutoff ${expectedCutoff.toFixed(0)} Hz`);
 });
 
 // ===========================================================================

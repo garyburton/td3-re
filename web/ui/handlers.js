@@ -28,7 +28,7 @@ let audio = null;
 let held = new Set();          // keys whose pointer/keyboard is currently down
 const downAt = new Map();      // key -> emulated cycle count when pressed
 const releaseAt = new Map();   // key -> emulated cycle count at which to release
-let cvNow = 0, gateNow = 0, accentNow = 0, slideNow = 0, prevGate = 0;
+let cvNow = 0, gateNow = 0, accentNow = 0, slideNow = 0;
 
 const ui = () => window.TD3UI || {};
 
@@ -81,97 +81,104 @@ function updateLeds() {
 }
 
 // ---- WebAudio voice driven by the emulated panel pins --------------------------------
-function makeCurve(drive) {
-  const n = 1024, c = new Float32Array(n), k = Math.tanh(drive) || 1;
-  for (let i = 0; i < n; i++) {
-    const x = (i * 2) / (n - 1) - 1;
-    c[i] = Math.tanh(drive * x) / k;
-  }
-  return c;
-}
 
-function ensureAudio() {
-  if (audio) { audio.ctx.resume?.().catch(() => {}); return; }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  const ctx = new AC();
-  const osc = ctx.createOscillator();
-  osc.type = "sawtooth";
-  osc.frequency.value = 65.4;
-  const pre = ctx.createGain();
-  const shaper = ctx.createWaveShaper();
-  shaper.oversample = "2x";
-  const toneFilter = ctx.createBiquadFilter();
-  toneFilter.type = "highshelf";
-  toneFilter.frequency.value = 400;
-  const filt = ctx.createBiquadFilter();
-  filt.type = "lowpass";
-  filt.Q.value = 10;
-  filt.frequency.value = 700;
-  const vca = ctx.createGain();
-  vca.gain.value = 0.0001;
-  const master = ctx.createGain();
-  master.gain.value = 0.0001;
-  const an = ctx.createAnalyser();
-  an.fftSize = 2048;
-  osc.connect(pre); pre.connect(shaper); shaper.connect(toneFilter); toneFilter.connect(filt);
-  filt.connect(vca); vca.connect(master); master.connect(an); master.connect(ctx.destination);
-  window.audioRms = () => {
-    const buf = new Float32Array(an.fftSize);
-    an.getFloatTimeDomainData(buf);
-    let s = 0; for (const x of buf) s += x * x;
-    return Math.sqrt(s / buf.length);
-  };
-  window.__audio = { ctx, osc, pre, shaper, toneFilter, filt, vca, master, analyser: an };
-  audio = window.__audio;
-  audio.last = {};
-  osc.start();
-  ctx.resume?.().catch(() => {});
-}
-
+/**
+ * Read panel knob/switch values and return a params object for the engine.
+ * Keys match the TD3Voice.setParams() API.
+ */
 function audioParams() {
   const u = ui();
   const k = (id, d = 0.5) => u.knobs?.[id]?.get?.() ?? d;
   const sw = (id) => u.switches?.[id]?.get?.() ?? 0;
   return {
-    cut: 100 * Math.pow(60, k("cutoff")),
-    res: 24 * k("resonance"),
-    envm: 3 * k("envelope"),
-    dec: 0.03 + 1.17 * k("decay"),
-    accent: k("accent"),
-    dist: k("distortion"),
-    distOn: sw("distortionOn"),
-    tone: k("tone"),
-    level: k("level"),
-    vol: k("volume"),
-    tune: (k("tune") - 0.5) * 100,
-    wave: sw("waveform") ? "square" : "sawtooth",
+    cutoff:       k("cutoff"),
+    resonance:    k("resonance"),
+    envelope:     k("envelope"),
+    decay:        k("decay"),
+    accent:       k("accent"),
+    distortion:   k("distortion"),
+    tone:         k("tone"),
+    level:        k("level"),
+    volume:       k("volume"),
+    tune:         k("tune"),
+    waveform:     sw("waveform"),
+    distortionOn: sw("distortionOn"),
   };
 }
 
-function applyAudioParams(p) {
-  if (!audio) return;
-  const t = audio.ctx.currentTime, last = audio.last;
-  if (last.wave !== p.wave) { audio.osc.type = p.wave; last.wave = p.wave; }
-  audio.osc.detune.setTargetAtTime(p.tune, t, 0.01);
-  audio.pre.gain.setTargetAtTime(0.15 + 0.85 * p.level, t, 0.02);
-  audio.toneFilter.gain.setTargetAtTime((p.tone - 0.5) * 24, t, 0.02);
-  audio.filt.Q.setTargetAtTime(p.res, t, 0.02);
-  if (last.cut !== p.cut) {
-    last.cut = p.cut;
-    audio.filt.frequency.setTargetAtTime(p.cut, t, 0.03);
-  }
-  audio.master.gain.setTargetAtTime(p.vol, t, 0.04);
-  const driveKey = p.distOn ? p.dist.toFixed(3) : "off";
-  if (last.driveKey !== driveKey) {
-    last.driveKey = driveKey;
-    audio.shaper.curve = p.distOn && p.dist > 0.005 ? makeCurve(1 + 25 * p.dist) : null;
-  }
+// Prevent re-entrant async engine loading
+let audioLoading = false;
+
+/**
+ * Ensure the audio engine exists.  Creates AudioContext synchronously
+ * (required for browser autoplay gesture), then loads the engine module
+ * asynchronously.  Falls back silently on failure.
+ */
+function ensureAudio() {
+  if (audio) { audio.ctx?.resume?.().catch(() => {}); return; }
+  if (audioLoading) return;
+
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+
+  const ctx = new AC();
+  ctx.resume().catch(() => {}); // gesture window — resume before any async
+  audioLoading = true;
+
+  // Set up a minimal placeholder so the rms() / __audio shape is available
+  // even before the engine finishes loading.
+  const placeholder = {
+    ctx,
+    node: null,
+    analyser: null,
+    engine: null,
+    _resolve: null,
+  };
+  audio = placeholder;
+  window.__audio = placeholder;
+  window.audioRms = () => {
+    const an = placeholder.analyser || placeholder._analyser;
+    if (!an) return 0;
+    const buf = new Float32Array(an.fftSize || 2048);
+    try { an.getFloatTimeDomainData(buf); } catch (_) { return 0; }
+    let s = 0; for (const x of buf) s += x * x;
+    return Math.sqrt(s / buf.length);
+  };
+
+  // Async: load the engine module
+  const engineUrl = new URL(assetBase + "audio/td3-audio-engine.js", location.href).href;
+  import(engineUrl)
+    .then((mod) => mod.createTD3Audio({ assetBase, audioContext: ctx }))
+    .then((engine) => {
+      audio = {
+        ctx: engine.ctx,
+        node: engine.node,
+        analyser: engine.analyser,
+        engine,
+      };
+      window.__audio = audio;
+      window.audioRms = () => engine.rms();
+      audioLoading = false;
+      ctx.resume().catch(() => {});
+      // Send current params and pins now that engine is ready
+      if (board) flushAudioState();
+      console.log("[TD3Audio] Engine ready (" + engine.kind + ")");
+    })
+    .catch((err) => {
+      console.warn("[TD3Audio] Engine load failed:", err.message);
+      // Keep the placeholder so the page doesn't crash; sound is absent.
+      audioLoading = false;
+    });
 }
 
-function cvToFreq(cv) {
-  const semis = (cv - 6120) / 255; // C2 (note 0x18 = MIDI 36) at CV 6120
-  return Math.min(1200, Math.max(20, 65.406 * Math.pow(2, semis / 12)));
+/**
+ * Read board pins + panel params and send them to the engine.
+ */
+function flushAudioState() {
+  if (!audio || !audio.engine) return;
+  const eng = audio.engine;
+  eng.setParams(audioParams());
+  eng.setPins({ cv: cvNow, gate: gateNow, accent: accentNow, slide: slideNow });
 }
 
 function audioStep() {
@@ -182,32 +189,10 @@ function audioStep() {
   accentNow = ((octlB >>> 3) & 1) === 0 ? 1 : 0;
   slideNow = ((board.gpio?.[0]?.octl ?? 0) >>> 3) & 1;
   cvNow = (board.timers?.[0x40000000]?.chcv?.[0] ?? 0) >>> 0;
-  if (!audio) { prevGate = gateNow; return; }
-  const p = audioParams();
-  applyAudioParams(p);
-  const t = audio.ctx.currentTime;
-  const f = cvToFreq(cvNow);
-  const accAmt = 0.55 + 0.45 * p.accent;
-  const lvl = accentNow ? accAmt : 0.55;
-  if (gateNow && !prevGate) {
-    if (slideNow) audio.osc.frequency.setTargetAtTime(f, t, 0.05);
-    else audio.osc.frequency.setValueAtTime(f, t);
-    audio.vca.gain.cancelScheduledValues(t);
-    audio.vca.gain.setValueAtTime(Math.max(0.0001, audio.vca.gain.value), t);
-    audio.vca.gain.linearRampToValueAtTime(lvl, t + 0.003);
-    audio.filt.Q.setTargetAtTime(p.res + (accentNow ? 4 : 0), t, 0.02);
-    audio.filt.frequency.cancelScheduledValues(t);
-    const peak = Math.min(10000, p.cut * (1 + p.envm * (accentNow ? 1.7 : 1)));
-    audio.filt.frequency.setValueAtTime(peak, t);
-    audio.filt.frequency.setTargetAtTime(p.cut, t + 0.01, (p.dec * (accentNow ? 0.6 : 1)) / 2.5);
-  } else if (!gateNow && prevGate) {
-    audio.vca.gain.cancelScheduledValues(t);
-    audio.vca.gain.setTargetAtTime(0.0001, t, Math.max(0.01, p.dec * 0.55));
-  } else if (gateNow) {
-    if (slideNow) audio.osc.frequency.setTargetAtTime(f, t, 0.05);
-    else audio.osc.frequency.setTargetAtTime(f, t, 0.003);
-  }
-  prevGate = gateNow;
+  if (!audio || !audio.engine) return;
+  const eng = audio.engine;
+  eng.setParams(audioParams());
+  eng.setPins({ cv: cvNow, gate: gateNow, accent: accentNow, slide: slideNow });
 }
 
 window.TD3Handlers = {
@@ -222,13 +207,13 @@ window.TD3Handlers = {
   },
   onKnob(id, value) {
     if (id === "tempo") applyAdc();
-    if (audio) audioStep();
+    if (audio && audio.engine) audioStep();
   },
   onSelector(id, index, label) {
     applyAdc();
   },
   onSwitch(id, index, label) {
-    if (audio) audioStep();
+    if (audio && audio.engine) audioStep();
   },
   onJack(id) {
     // Jacks are panel decoration in the browser emulator; FILTER IN/SYNC IN can't be

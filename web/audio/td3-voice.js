@@ -157,10 +157,11 @@ export class TD3Voice {
     // ---- oscillator ----
     this._phase = 0.0;
 
-    // ---- 3-pole filter state (cascaded one-pole stages) ----
+    // ---- 4-stage ladder filter state (output from stage 3 = ~18 dB/oct) ----
     this._s1 = 0.0;
     this._s2 = 0.0;
     this._s3 = 0.0;
+    this._s4 = 0.0;
     this._g = 0.0;           // pre-computed filter coefficient
     this._resAmount = 0.0;   // pre-computed resonance feedback amount
 
@@ -279,6 +280,7 @@ export class TD3Voice {
     this._s1 = 0.0;
     this._s2 = 0.0;
     this._s3 = 0.0;
+    this._s4 = 0.0;
     this._env = 0.0;
     this._envTarget = 0.0;
     this._toneLp = 0.0;
@@ -379,8 +381,8 @@ export class TD3Voice {
       const decayFac = Math.exp(-1 / (this.sampleRate * decayTime));
       this._env *= decayFac;
     } else {
-      // Gate off: release
-      const releaseTime = decayTime * 0.55 + 0.005;
+      // Gate off: release (capped to ~5-25 ms so notes don't smear across steps)
+      const releaseTime = Math.min(0.005 + 0.020 * decayKnob, 0.035);
       const relFac = Math.exp(-1 / (this.sampleRate * releaseTime));
       this._env *= relFac;
     }
@@ -420,7 +422,14 @@ export class TD3Voice {
   }
 
   // -----------------------------------------------------------------------
-  // Internal — 3-pole resonant lowpass filter (~18 dB/oct)
+  // Internal — 4-stage resonant ladder filter (output from stage 3 = ~18 dB/oct)
+  //
+  // Topology: 4 cascaded one-pole stages with NEGATIVE feedback from stage 4
+  // (tanh in the feedback path for self-limiting).  The resonant peak sits at
+  // the effective cutoff frequency, tracks the cutoff knob, and does not
+  // blow up DC gain (DC gain ≤ 1).
+  //
+  // Self-oscillation threshold: feedback amount k ≈ 4.0 (at cutoff ωc).
   // -----------------------------------------------------------------------
 
   _filter(input) {
@@ -447,25 +456,28 @@ export class TD3Voice {
 
     // Resonance feedback amount
     const resKnob = this._param.resonance;
-    // Map: at knob=0 → 0.0, at knob=1 → ~0.98 (self-oscillation)
-    // Accent adds a small boost
-    const resBase = resKnob * resKnob * 1.02; // quadratic curve
-    const resBoost = isAccented ? 0.08 * (1 - resBase) : 0;
-    this._resAmount = clamp(resBase + resBoost, 0, 0.9999);
+    // Map: at knob=0 → 0.0, at knob=1 → ~4.0 (self-oscillation threshold)
+    // Quadratic curve gives fine control at low settings, aggressive at high.
+    const resBase = resKnob * resKnob * 4.0;
+    // Accent adds a small boost (up to ~0.15 at zero resonance)
+    const resBoost = isAccented ? 0.15 * (1.0 - resKnob * resKnob) : 0;
+    this._resAmount = clamp(resBase + resBoost, 0, 3.99);
 
-    // 3-pole cascade with positive feedback
-    // feedback uses previous sample's state (avoids delay-free loop)
-    const fb = this._resAmount * this._s3;
-    const x = input + fb;
+    // 4-stage ladder with NEGATIVE feedback from stage 4.
+    // tanh on feedback prevents unbounded oscillation (self-limiting).
+    const fb = this._resAmount * Math.tanh(this._s4);
+    const x = input - fb;
 
-    // Three one-pole stages (each: s += g * (x - s))
+    // Four one-pole stages (each: s += g * (x - s))
     this._s1 += this._g * (x - this._s1);
     this._s2 += this._g * (this._s1 - this._s2);
     this._s3 += this._g * (this._s2 - this._s3);
+    this._s4 += this._g * (this._s3 - this._s4);
 
     // Denormal prevention
-    if (Math.abs(this._s3) < 1e-12) this._s3 = 0;
+    if (Math.abs(this._s4) < 1e-12) { this._s4 = 0; }
 
+    // Output from stage 3 for ~18 dB/oct (3-pole) rolloff
     return this._s3;
   }
 
