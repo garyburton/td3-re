@@ -49,8 +49,8 @@
  *     cv:      raw TIMER1 count (0..65535); 6120 = C2 (65.406 Hz), ~255/semitone.
  *     gate:    0 or 1 — note on/off.
  *     accent:  0 or 1 — accent active-high for the current note.
- *     slide:   0 or 1 — portamento / glide (no envelope retrigger; envelope
- *                        held at a 0.85 floor so slides stay audible).
+ *     slide:   0 or 1 — portamento / glide (no gate retrigger; envelope is
+ *                        re-opened to full level so slide notes stay audible).
  *   // Any subset of keys; missing keys keep their last value.
  *
  *   voice.processSample() → Float32 sample in [-1, 1] (soft-clipped).
@@ -379,11 +379,13 @@ export class TD3Voice {
     // Accent shortens decay
     const decayTime = isAccented ? decayBase * 0.6 : decayBase;
 
-    // Slide/legato notes don't retrigger the envelope, but they must not
-    // sink into a quiet ghost either: keep a floor under the envelope while
-    // the slide pin is asserted with the gate open.
-    if (gate && this._slide && this._envTarget < 0.85 && this._env < 0.85) {
-      this._envTarget = 0.85;
+    // Slide/legato notes don't get a fresh gate edge, but they must not sink
+    // into a quiet/dull ghost either: while the slide pin is asserted with the
+    // gate open, re-open the envelope to full level (same attack as a normal
+    // note, minus the gate retrigger) so the slide note is as loud and bright
+    // as the notes around it.
+    if (gate && this._slide && this._env < 1.0 - 1e-6) {
+      this._envTarget = 1.0;
     }
 
     // Envelope state machine: attack → decay (gate on) or release (gate off)
