@@ -65,8 +65,16 @@ function observe() {
   };
 }
 const initial = observe();
+function usbStall() {
+  if (!b.usbDev) return 0;
+  const d = b.usbDev;
+  const inS = ((d.regs.get(0x50000900) || 0) & 0x200000) ? 1 : 0;
+  const outS = ((d.regs.get(0x50000b00) || 0) & 0x200000) ? 2 : 0;
+  return inS | outS;
+}
 const events = [];
 let prev = { ...initial };
+let prevStall = usbStall();
 let midiLen = 0;
 let usbLen = 0;
 let u = 0;
@@ -82,6 +90,8 @@ function runUnits(n) {
     if (o.led !== prev.led) events.push({ u, led: o.led });
     while (midiLen < b.midiTx.length) { events.push({ u, midi: b.midiTx[midiLen].toString(16).padStart(2, '0') }); midiLen++; }
     while (usbLen < b.usbTx.length) { events.push({ u, usb: b.usbTx[usbLen].toString(16).padStart(2, '0') }); usbLen++; }
+    const stl = usbStall();
+    if (stl !== prevStall) { events.push({ u, stall: stl }); prevStall = stl; }
     prev = o;
     u++;
   }
