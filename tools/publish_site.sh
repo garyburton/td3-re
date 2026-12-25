@@ -15,6 +15,8 @@ cp "$ROOT/web/ui/index.html" "$OUT/emu/index.html"
 cp "$ROOT/web/ui/panel.css" "$ROOT/web/ui/panel.js" "$ROOT/web/ui/handlers.js" "$OUT/emu/"
 cp -R "$ROOT/web/ui/fonts" "$OUT/emu/fonts"
 cp "$ROOT/web/td3emu.js" "$ROOT/web/snapshot.json" "$ROOT/web/stock.bin" "$ROOT/web/unicorn_arm.js" "$OUT/emu/"
+mkdir -p "$OUT/emu/audio"
+cp "$ROOT/web/audio/td3-voice.js" "$ROOT/web/audio/td3-audio-worklet.js" "$ROOT/web/audio/td3-audio-engine.js" "$OUT/emu/audio/"
 touch "$OUT/.nojekyll"
 
 SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)"

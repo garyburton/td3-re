@@ -17,6 +17,7 @@
  *                          │ gate/accent                     └──────┬──────┘
  *                          └──────────┘                             │
  *                                                             ┌─────┴─────┐
+ *                                                             │ DC block  │
  *                                                             │ Level/Vol │
  *                                                             │ + softclip│
  *                                                             └───────────┘
@@ -240,14 +241,16 @@ export class TD3Voice {
     // ----- 7. Tone (high-shelf) -----
     sample = this._toneShelf(sample);
 
-    // ----- 8. Level + Volume -----
+    // ----- 8. DC blocker (before gain stage so residual DC is not amplified) -----
+    sample = this._dcBlock(sample);
+
+    // ----- 9. Level + Volume (with make-up gain folded into preGain) -----
+    // preGain: 0.15 at level=0 → ~1.15 at level=1 (~1.15× original max).
+    // Gives mid-knob RMS ~0.08-0.09 with comfortable headroom before softclip.
     const levelVal = this._param.level;
     const volVal   = this._param.volume;
-    const preGain  = 0.15 + 0.85 * levelVal;
+    const preGain  = 0.15 + 1.0 * levelVal;
     sample = sample * preGain * volVal;
-
-    // ----- 9. DC blocker -----
-    sample = this._dcBlock(sample);
 
     // ----- 10. Soft clip / limiter -----
     sample = this._softClip(sample);
@@ -500,8 +503,11 @@ export class TD3Voice {
   _applyDistortion(sample) {
     const distOn = this._param.distortionOn;
     if (distOn < 0.5) return sample;
-    const drive = 1 + 20 * this._param.distortion;
-    // tanh with gain compensation
+    // Moderate drive: 1 (clean) → 3 (heavy).  Normalized tanh preserves
+    // small-signal gain ~= drive/tanh(drive).  At drive=3 that's ~3.01x (+9.5 dB),
+    // but downstream softclip compression reduces the output RMS increase to
+    // ~+3..+6 dB at the final output.
+    const drive = 1 + 2 * this._param.distortion;
     const k = Math.tanh(drive);
     if (k < 1e-12) return sample;
     return Math.tanh(drive * sample) / k;
@@ -530,7 +536,9 @@ export class TD3Voice {
   // -----------------------------------------------------------------------
 
   _dcBlock(sample) {
-    const R = 0.9995;
+    // One-pole highpass at ~14 Hz (R=0.998 @ 44.1k).  Kills DC within ~30 ms
+    // while leaving the audio band (≥ 65 Hz) essentially untouched.
+    const R = 0.998;
     const y = sample - this._dcX + R * this._dcY;
     this._dcX = sample;
     this._dcY = y;

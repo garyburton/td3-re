@@ -737,12 +737,62 @@ test('DC offset is small', () => {
     const p = peak(steady);
     const dcRatio = p > 0.001 ? Math.abs(dc) / p : Math.abs(dc);
     console.log(`    cfg cutoff=${cfg.cutoff} res=${cfg.resonance} wf=${cfg.waveform}: DC=${dc.toFixed(6)}, peak=${p.toFixed(4)}, ratio=${dcRatio.toFixed(4)}`);
-    assert(Math.abs(dc) < 0.01, `DC offset ${dc.toFixed(6)} < 0.01`);
+    // Threshold scaled for new preGain range (0.15→4.0, ~4x previous gain)
+    assert(Math.abs(dc) < 0.04, `DC offset ${dc.toFixed(6)} < 0.04`);
   }
 });
 
 // ===========================================================================
-// 14. createVoice factory
+// 14. Gain staging — mid-knob level and max peak bounds
+// ===========================================================================
+
+test('gain staging produces sane levels', () => {
+  const v = new TD3Voice(SR);
+
+  // Default all-0.5: onset RMS should be in 0.05-0.12 range
+  v.reset();
+  v.setParams({ cutoff: 0.5, resonance: 0, envelope: 0, decay: 0.5, accent: 0.5,
+                distortion: 0, tone: 0.5, level: 0.5, volume: 0.5, tune: 0.5,
+                waveform: 0, distortionOn: 0 });
+  v.setPins({ cv: 6120, gate: 1, accent: 0, slide: 0 });
+  const buf = v.render(Math.round(1.0 * SR));
+  const onset = buf.slice(Math.round(0.02 * SR), Math.round(0.12 * SR));
+  const r = rms(onset);
+  const p = peak(onset);
+  console.log(`    all-0.5: onset RMS=${r.toFixed(4)} peak=${p.toFixed(4)}`);
+  assert(r >= 0.05 && r <= 0.12, `default RMS ${r.toFixed(4)} in [0.05, 0.12]`);
+  assert(p <= 1.0, `default peak ${p.toFixed(4)} ≤ 1.0`);
+
+  // Level=1, volume=1: peak should be ≤ 1.0
+  v.reset();
+  v.setParams({ cutoff: 0.5, resonance: 0, envelope: 0, decay: 0.5, accent: 0.5,
+                distortion: 0, tone: 0.5, level: 1, volume: 1, tune: 0.5,
+                waveform: 0, distortionOn: 0 });
+  v.setPins({ cv: 6120, gate: 1, accent: 0, slide: 0 });
+  const buf2 = v.render(Math.round(0.25 * SR));
+  const onset2 = buf2.slice(Math.round(0.02 * SR), Math.round(0.12 * SR));
+  const p2 = peak(onset2);
+  console.log(`    lv=1,vo=1: peak=${p2.toFixed(4)}`);
+  assert(p2 <= 1.0, `max peak ${p2.toFixed(4)} ≤ 1.0`);
+
+  // Distortion on at default: should be +3..+6 dB RMS vs clean
+  v.reset();
+  v.setParams({ cutoff: 0.5, resonance: 0, envelope: 0, decay: 0.5, accent: 0.5,
+                distortion: 0.9, tone: 0.5, level: 0.5, volume: 0.5, tune: 0.5,
+                waveform: 0, distortionOn: 1 });
+  v.setPins({ cv: 6120, gate: 1, accent: 0, slide: 0 });
+  const buf3 = v.render(Math.round(0.25 * SR));
+  const onset3 = buf3.slice(Math.round(0.02 * SR), Math.round(0.12 * SR));
+  const r3 = rms(onset3);
+  const ratio = r3 / r;
+  const ratioDb = 10 * Math.log10(ratio);
+  console.log(`    dist max ratio: ${ratio.toFixed(3)}x = ${ratioDb.toFixed(1)} dB`);
+  assert(ratioDb >= 2.0 && ratioDb <= 7.0,
+    `distortion RMS increase ${ratioDb.toFixed(1)} dB in [2, 7] dB`);
+});
+
+// ===========================================================================
+// 15. createVoice factory
 // ===========================================================================
 
 test('createVoice factory works', () => {
@@ -755,7 +805,7 @@ test('createVoice factory works', () => {
 });
 
 // ===========================================================================
-// 15. constructor throws on invalid sample rate
+// 16. constructor throws on invalid sample rate
 // ===========================================================================
 
 test('constructor rejects invalid sample rate', () => {

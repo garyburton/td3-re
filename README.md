@@ -199,12 +199,14 @@ published `/emu/` page), runs the stock firmware's main loop, and provides:
   matrix (taps are auto-held for emulated cycles so the 75 ms countdown fires; shift-click or
   right-click latches a button for two-key combos); 21 panel LEDs updated from the firmware's
   23-bit LED shift register.
-- A WebAudio synth driven by the firmware's own outputs: frequency from pitch CV (`C2=65.4 Hz` at
-  CV 6120, 255 counts/semitone), envelope gated by PB5, accent (PB3 active low) boosting level &
-  filter env, glide when PA3 (slide) is high. The panel knobs/switches (cutoff, resonance,
-  envelope, decay, accent, distortion, tone, level, volume, tune, waveform, distortion on/off) are
-  the analog controls the CPU doesn't read and are modelled in the synth; audio starts on the
-  first panel interaction because of browser autoplay rules.
+- An AudioWorklet voice driven by the firmware's own outputs (see `web/audio/`): the pure-DSP
+  core (`td3-voice.js`) runs inside an AudioWorkletProcessor for sample-accurate synthesis, with
+  a fallback WebAudio node graph when worklets are unavailable. Frequency tracks pitch CV
+  (C2=65.4 Hz at CV 6120, 255 counts/semitone), envelope is gated by PB5, accent (PB3 active low)
+  boosts level & filter env, and PA3 (slide) controls glide. Panel knobs/switches (cutoff,
+  resonance, envelope, decay, accent, distortion, tone, level, volume, tune, waveform,
+  distortion on/off) are the analog controls modelled in the voice; audio starts on the first
+  panel interaction because of browser autoplay rules.
 - `web/` assets needed by the page: `td3emu.js` (copy of `emu/td3emu.mjs`), `snapshot.json`,
   `stock.bin`, `unicorn_arm.js`, plus `web/ui/fonts/`.
 
