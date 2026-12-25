@@ -229,8 +229,9 @@ still available during development; `web/index.html` is the old patched boot har
    the delay-loop timer reads, or a native build, before it is real-time listenable.
 2. USB MIDI device model + USART0 RX (DIN MIDI in: notes in PITCH MODE, MIDI/USB clock sources,
    SysEx read/write `77`/`78`).
-3. Settings pages (sync via BACK+WRITE/NEXT, channel via FUNCTION+CH), track modes, tap write,
-   service modes (tuning tone, panel test, calibration).
+3. Settings pages (sync via BACK+WRITE/NEXT, channel via FUNCTION+CH) and track modes now have
+   C-port parity traces in `td3-base`; remaining panel work is tap write, calibration/service
+   modes (tuning tone, panel test, calibration) and external-clock waiting when source != INT.
 4. Pitch CV float calibration path (`FUN_0800D3A4`) and second board variant (CC74 PWM on TIMER0).
 5. Audio polish: real 303 envelope/filter curves, distortion.
 6. Custom firmware: port the sequencer/pattern logic from the decompiled functions (or n0nx0x2
