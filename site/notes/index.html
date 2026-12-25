@@ -72,7 +72,7 @@ td:first-child { white-space:nowrap; }
 </ul>
 
 <h2>Sequencer playback works</h2>
-<p>Once the USART fix was in, START/STOP runs the firmware's own sequencer: TIMER13 ticks at 24 ppqn (<code>PSC 1679 / CAR 2475</code> at tempo 101 BPM), the step player <code>FUN_08008004</code> walks the working pattern at <code>0x20000D54</code> (flag, 16 pitches, 16 accent flags, 16 slide flags, triplet, steps, … note-start mask, rest mask), writes pitch CV, sets gate/accent pins, steps glide via the TIMER14 ISR and sends MIDI. The page writes a random pattern into that working buffer (Random pattern button) and the firmware plays it.</p>
+<p>Once the USART fix was in, START/STOP runs the firmware's own sequencer: TIMER13 ticks at 24 ppqn (<code>PSC 1679 / CAR 2475</code> at tempo 101 BPM), the step player <code>FUN_08008004</code> walks the working pattern at <code>0x20000D54</code> (flag, 16 pitches, 16 accent flags, 16 slide flags, triplet, steps, … note-start mask, rest mask), writes pitch CV, sets gate/accent pins, steps glide via the TIMER14 ISR and sends MIDI. The page writes a random pattern into that working buffer (the debug page's Random pattern button) and the firmware plays it.</p>
 
 <h2>Still open</h2>
 <ul>

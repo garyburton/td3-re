@@ -188,29 +188,36 @@ What the model implements:
   cmd/arg/arg2/countdown; START/STOP arg2=2, CLEAR arg2=1, BACK/WRITE-NEXT cmd 1/2). A short tap
   does nothing — which is why probing them with 50 ms presses showed no effect.
 
-## Browser page (new)
+## Browser page (new front panel)
 
-`web/td3.html` loads the real image + board model + snapshot and runs the stock firmware's main
-loop in the page, with:
+`web/ui/` is a photo-accurate TD-3 front panel (SVG picture + HTML hit targets) wired to the real
+image + board model + snapshot by `web/ui/handlers.js`. It loads `unicorn_arm.js`/`td3emu.js` and
+the stock image/snapshot relative to the page (`../` for local use under `web/ui/`, `./` for the
+published `/emu/` page), runs the stock firmware's main loop, and provides:
 
-- MODE / GROUP / TEMPO controls writing the three ADC channels; the piano (ids 4–16) + all 11
-  named function keys driving the key matrix; per-key LEDs + a 23-bit LED shift-register strip
-  decoded from the GPIO writes; MIDI OUT readout; START/STOP and Random pattern buttons.
+- MODE / TRACK-GROUP / TEMPO controls writing the three ADC channels; all 24 keys driving the key
+  matrix (taps are auto-held for emulated cycles so the 75 ms countdown fires; shift-click or
+  right-click latches a button for two-key combos); 21 panel LEDs updated from the firmware's
+  23-bit LED shift register.
 - A WebAudio synth driven by the firmware's own outputs: frequency from pitch CV (`C2=65.4 Hz` at
   CV 6120, 255 counts/semitone), envelope gated by PB5, accent (PB3 active low) boosting level &
-  filter env, glide when PA3 (slide) is high; cutoff / resonance / env-mod / decay / waveform are
-  the analog controls the CPU doesn't read and are emulated here. Keys are held for emulated
-  cycles (`pressEmu`) because the page runs slower than wall time.
-- `web/` assets needed: `td3emu.js` (copy of `emu/td3emu.mjs`), `snapshot.json`, `stock.bin`,
-  `unicorn_arm.js`.
+  filter env, glide when PA3 (slide) is high. The panel knobs/switches (cutoff, resonance,
+  envelope, decay, accent, distortion, tone, level, volume, tune, waveform, distortion on/off) are
+  the analog controls the CPU doesn't read and are modelled in the synth; audio starts on the
+  first panel interaction because of browser autoplay rules.
+- `web/` assets needed by the page: `td3emu.js` (copy of `emu/td3emu.mjs`), `snapshot.json`,
+  `stock.bin`, `unicorn_arm.js`, plus `web/ui/fonts/`.
 
-The old `web/index.html` (patched boot harness with the custom firmware button) is still there.
+The debug page `web/td3.html` (ADC selector, key list, MIDI OUT display, Random pattern button) is
+still available during development; `web/index.html` is the old patched boot harness.
 
 ## GitHub Pages site
 
 - `site/index.html` — landing page (paper/ink style, same family as the fm1 sites).
 - `site/notes/index.html` — the reverse-engineering / board-model notes.
-- `web/td3.html` — published as the site's `/emu/` page.
+- `web/ui/` — the front-panel emulator (HTML/SVG/CSS/JS + hand-wired `handlers.js`), published as
+  the site's `/emu/` page by `tools/publish_site.sh` (together with `td3emu.js`, `snapshot.json`,
+  `stock.bin`, `unicorn_arm.js` and the panel fonts). `web/td3.html` remains as the debug page.
 - `tools/publish_site.sh` — assembles `build/site` and force-pushes it to `gh-pages`:
   `cd web && ...` not needed; just run `tools/publish_site.sh` from the repo root.
 - Live at <https://garyburton.github.io/td3-re/> (emulator: `/td3-re/emu/`).
@@ -232,7 +239,7 @@ The old `web/index.html` (patched boot harness with the custom firmware button) 
 ## Run
 
 ```sh
-cd web && python3 -m http.server 8123     # open http://localhost:8123/td3.html
+cd web && python3 -m http.server 8123     # open http://localhost:8123/ui/ (front panel) or /td3.html (debug)
 node ../emu/run.mjs 9000                  # cold boot to main loop (slow, ~60 s)
 node ../emu/mksnap.mjs                    # rebuild snapshot.json
 node ../emu/probe.mjs                     # sample probes (see file)
