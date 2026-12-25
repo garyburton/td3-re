@@ -407,7 +407,11 @@ export class TD3Board {
     if (wa >= 0x40021000 && wa < 0x40021400) return this.rccWrite(wa, value);
     if (wa >= 0x40022000 && wa < 0x40022400) return this.fmcWrite(wa, value);
     if (wa >= 0x40020000 && wa < 0x40020400) return this.dmaWrite(wa, value);
-    if (wa >= 0x40010400 && wa < 0x40010800) { this.exti.regs[wa] = value; return; }
+    if (wa >= 0x40010400 && wa < 0x40010800) {
+      if ((wa & 0x3ff) === 0x14) this.exti.regs[wa] = ((this.exti.regs[wa] || 0) & ~value) >>> 0;
+      else this.exti.regs[wa] = value;
+      return;
+    }
     if (wa >= 0x40012400 && wa < 0x40012800) return this.adcWrite(wa, value);
     if (wa >= 0x40013800 && wa < 0x40013c00) return this.usartWrite(wa, value);
     const tb = wa & ~0x3ff;
@@ -451,6 +455,21 @@ export class TD3Board {
     const base = 0x48000000 + (off << 10);
     const i = GPIO_BASES.indexOf(base);
     return i < 0 ? null : { i, reg: addr - base };
+  }
+  // TRIG sync input on PA10: update pin level and raise EXTI line 10 (IRQ 7) on enabled edges.
+  trigInput(level) {
+    const g = this.gpio[0], bit = 0x400;
+    const prev = (g.extIn >>> 10) & 1;
+    if (level) g.extIn = (g.extIn | bit) >>> 0;
+    else g.extIn = (g.extIn & ~bit) >>> 0;
+    if (prev === (level ? 1 : 0)) return;
+    const inten = this.exti.regs[0x40010400] || 0;
+    const rise = this.exti.regs[0x40010408] || 0;
+    const fall = this.exti.regs[0x4001040c] || 0;
+    if ((inten & bit) && ((level ? rise : fall) & bit)) {
+      this.exti.regs[0x40010414] = ((this.exti.regs[0x40010414] || 0) | bit) >>> 0;
+      this.pend(7);
+    }
   }
   gpioRead(addr) {
     const p = this.gpioPort(addr); if (!p) return 0;
