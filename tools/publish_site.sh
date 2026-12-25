@@ -13,17 +13,9 @@ cp "$ROOT/site/index.html" "$OUT/index.html"
 cp "$ROOT/site/notes/index.html" "$OUT/notes/index.html"
 TD3BASE="$(cd "$ROOT/../td3-base" && pwd)"
 cp "$TD3BASE/web/ui/index.html" "$OUT/emu/index.html"
-python3 - "$OUT/emu/index.html" <<'PY'
-import sys
-p=sys.argv[1]; s=open(p).read()
-s=s.replace('<script src="handlers.js"></script>', '<script>window.TD3_DEFAULT_STOCK = true;</script>\n<script src="handlers.js"></script>')
-open(p,'w').write(s)
-PY
 cp "$TD3BASE/web/ui/panel.css" "$TD3BASE/web/ui/panel.js" "$TD3BASE/web/ui/handlers.js" "$OUT/emu/"
 cp -R "$TD3BASE/web/ui/fonts" "$OUT/emu/fonts"
 cp "$ROOT/web/td3emu.js" "$ROOT/web/snapshot.json" "$ROOT/web/stock.bin" "$ROOT/web/unicorn_arm.js" "$OUT/emu/"
-(cd "$TD3BASE" && ./build.sh --web >/dev/null)
-cp "$TD3BASE/build/td3-web.mjs" "$TD3BASE/build/td3-web.wasm" "$TD3BASE/web/td3-engine.js" "$OUT/emu/"
 mkdir -p "$OUT/emu/audio"
 cp "$TD3BASE/web/audio/td3-voice.js" "$TD3BASE/web/audio/td3-audio-worklet.js" "$TD3BASE/web/audio/td3-audio-engine.js" "$OUT/emu/audio/"
 touch "$OUT/.nojekyll"

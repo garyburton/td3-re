@@ -1,8 +1,7 @@
-# TD-3 reverse engineering + browser emulator + custom firmware base
+# TD-3 reverse engineering + stock emulator
 
-Working tree for reverse-engineering the Behringer TD-3 (GD32F350, Cortex-M4) firmware,
-running the stock 1.3.7 image in a browser emulator, and building custom firmware on the
-clean-room `td3-base` port (separate repo: `/workspace/td3-base`).
+Working tree for reverse-engineering the Behringer TD-3 (GD32F350, Cortex-M4) stock firmware
+and running the unmodified official 1.3.7 image on an emulated board in the browser.
 
 Everything in `ghidra_out/` and `web/` derives from the *official* Behringer 1.3.7 `.syx`
 update, decoded to a 45,764-byte flat image (`fw/td3_1.3.7_app.bin`, sha256
@@ -19,9 +18,9 @@ update, decoded to a 45,764-byte flat image (`fw/td3_1.3.7_app.bin`, sha256
 | `emu/td3emu.mjs` | full JS board model (GD32F350 peripherals around Unicorn) |
 | `emu/snapshot.json` | stock main-loop boot snapshot used by the stock fallback/debug page |
 | `emu/run.mjs`, `mksnap.mjs` | cold-boot timing dump and snapshot builder |
-| `emu/record_*.mjs` | golden-trace recorders used by `td3-base` parity |
+| `emu/record_*.mjs` | golden-trace recorders for the stock oracle traces |
 | `emu/dis.py` | small binary disassembly helper |
-| `web/` | stock-fallback assets: `td3emu.js`, `unicorn_arm.js`, `snapshot.json`, `stock.bin`; shared front panel (`ui/`) and audio worklet (`audio/`) live in `td3-base/web/` |
+| `web/` | stock emulator assets: `td3emu.js`, `unicorn_arm.js`, `snapshot.json`, `stock.bin` |
 | `web/td3.html` | stock-emulator debug page (keys/ADC/MIDI dump) |
 | `site/`, `tools/publish_site.sh` | GitHub Pages landing/notes and site publisher |
 | `pr2344.diff`, `pr2459.diff` | Unicorn ARM Thumb IT-state fixes used to build `unicorn_arm.js` (bench runtime `unicorn.js/` is ignored, not committed) |
@@ -56,13 +55,8 @@ Full details are in `site/notes/index.html` and `emu/td3emu.mjs`; key facts:
 
 ## Emulator
 
-The published `/emu/` page on this repo runs the **stock 1.3.7 image on the Unicorn board
-model** by default. The shared front panel/audio assets and `handlers.js` live in `td3-base`;
-`tools/publish_site.sh` injects `window.TD3_DEFAULT_STOCK = true` into the published page.
-The clean-room `td3-base` WASM engine is available at `/emu/?base=1` (and at its own site,
-<https://garyburton.github.io/td3-base/emu/>).
-
-The pure-DSP 303-style voice worklet lives in `td3-base/web/audio/`; see its `README.md`.
+The published `/emu/` page runs the **stock 1.3.7 image on the Unicorn board model** via
+`tools/publish_site.sh`, which packages the panel, audio worklet and stock emulator assets.
 
 Board model specifics (stock fallback and golden-trace oracle):
 
@@ -72,16 +66,17 @@ Board model specifics (stock fallback and golden-trace oracle):
   LED shift register, USART0 MIDI OUT, DWC2-style USB device register model with class control
   and endpoint traffic.
 - Stock image boots with **no firmware patches**; snapshot restores the main-loop state.
-- The stock Unicorn fallback is slow (~3–4 M cycles/s) versus the td3-base WASM engine.
+- The stock Unicorn emulator is slow (~3–4 M cycles/s) because it executes the real ARM
+  instruction stream; emulated timing is still correct.
 
 ## Browser pages
 
-- Shared front panel/audio (`web/ui/`, `web/audio/`) and the site publisher/template live in
-  `td3-base`; `td3-re/tools/publish_site.sh` packages them with this repo's landing/notes and
-  stock fallback assets (`td3emu.js`, `snapshot.json`, `stock.bin`, `unicorn_arm.js`).
+- `tools/publish_site.sh` assembles the stock site: this repo's landing/notes, the front-panel
+  and audio assets, and the stock engine files (`td3emu.js`, `snapshot.json`, `stock.bin`,
+  `unicorn_arm.js`).
 - `web/td3.html` — stock-emulator debug page (ADC selector, keys, MIDI OUT display).
-- `site/` — landing page and RE notes, published by `tools/publish_site.sh` (which pulls the
-  front panel/audio from `td3-base`, builds `td3-base --web`, and defaults this site to stock).
+- `site/` — landing page and RE notes, published by `tools/publish_site.sh` as a stock-only
+  emulator site.
 
 ## Run
 
@@ -90,14 +85,8 @@ Board model specifics (stock fallback and golden-trace oracle):
 cd web && python3 -m http.server 8123     # http://localhost:8123/td3.html (stock debug page)
 node ../emu/run.mjs 9000                  # stock cold boot timing
 node ../emu/mksnap.mjs                    # rebuild snapshot.json
-tools/publish_site.sh                     # build site + td3-base wasm and force-push gh-pages
+tools/publish_site.sh                     # assemble stock site and force-push gh-pages
 ```
 
 Live site: <https://garyburton.github.io/td3-re/> (emulator: `/emu/`).
 
-## Custom firmware
-
-Custom firmware lives in the separate `td3-base` repo (`base/`, `firmware/`, `build.sh --arm`,
-`docs/DEVICE_BRINGUP.md`). It builds `.elf`/`.bin`/`.syx` and has full host parity plus an ARM
-firmware smoke test against this repo's board model. The old `custom-fw/` prototype and early
-patched boot harness were removed as superseded.
