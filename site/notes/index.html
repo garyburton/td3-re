@@ -49,7 +49,7 @@ td:first-child { white-space:nowrap; }
 </ul>
 
 <h2>Board model and emulator</h2>
-<p>The default <code>/emu/</code> page runs the clean-room C port compiled to WASM; the stock 1.3.7 image is still available at <code>/emu/?stock=1</code>, running the real Cortex-M4 code on Unicorn (WASM) with the rest of the board modelled in JavaScript (<code>emu/td3emu.mjs</code>):</p>
+<p>This site's <code>/emu/</code> page runs the real stock Cortex-M4 code on Unicorn (WASM) with the rest of the board modelled in JavaScript (<code>emu/td3emu.mjs</code>). The clean-room C port on that same panel is at <code>/emu/?base=1</code>, and at <a href="https://garyburton.github.io/td3-base/emu/">garyburton.github.io/td3-base/emu/</a>:</p>
 <div class="table"><table>
 <tr><th>Block</th><th>What the model does</th></tr>
 <tr><td>RCC / FMC</td><td>CR ready bits follow enables (HSIRDY/HSERDY/PLLRDY), CFGR SWS = SW&lt;&lt;2; FMC_OBSTAT reads 2 (protection level 1); option bytes at <code>0x1FFFF800</code>.</td></tr>

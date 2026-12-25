@@ -56,13 +56,13 @@ Full details are in `site/notes/index.html` and `emu/td3emu.mjs`; key facts:
 
 ## Emulator
 
-The published `/emu/` page runs the **`td3-base` clean-room C port compiled to WASM**
-(`web/ui/handlers.js` imports `td3-engine.js` + `td3-web.mjs`), with the same front panel,
-audio worklet and controls. The stock Unicorn board model remains available for comparison at
-`/emu/?stock=1` (and the debug page `web/td3.html`).
+The published `/emu/` page on this repo runs the **stock 1.3.7 image on the Unicorn board
+model** by default. The shared front panel/audio assets and `handlers.js` live in `td3-base`;
+`tools/publish_site.sh` injects `window.TD3_DEFAULT_STOCK = true` into the published page.
+The clean-room `td3-base` WASM engine is available at `/emu/?base=1` (and at its own site,
+<https://garyburton.github.io/td3-base/emu/>).
 
-`web/audio/` is the pure-DSP 303-style voice worklet driven by CV/gate/accent/slide; see
-`web/audio/README.md`.
+The pure-DSP 303-style voice worklet lives in `td3-base/web/audio/`; see its `README.md`.
 
 Board model specifics (stock fallback and golden-trace oracle):
 
@@ -80,14 +80,14 @@ Board model specifics (stock fallback and golden-trace oracle):
   `td3-base`; `td3-re/tools/publish_site.sh` packages them with this repo's landing/notes and
   stock fallback assets (`td3emu.js`, `snapshot.json`, `stock.bin`, `unicorn_arm.js`).
 - `web/td3.html` — stock-emulator debug page (ADC selector, keys, MIDI OUT display).
-- `site/` — landing page and RE notes, published by `tools/publish_site.sh` (which also builds
-  `td3-base --web` and copies the engine/wasm into the site).
+- `site/` — landing page and RE notes, published by `tools/publish_site.sh` (which pulls the
+  front panel/audio from `td3-base`, builds `td3-base --web`, and defaults this site to stock).
 
 ## Run
 
 ```sh
 # from td3-re
-cd web && python3 -m http.server 8123     # http://localhost:8123/ui/ or /td3.html
+cd web && python3 -m http.server 8123     # http://localhost:8123/td3.html (stock debug page)
 node ../emu/run.mjs 9000                  # stock cold boot timing
 node ../emu/mksnap.mjs                    # rebuild snapshot.json
 tools/publish_site.sh                     # build site + td3-base wasm and force-push gh-pages
