@@ -884,6 +884,17 @@ export class TD3Board {
     d.hostAuto = true;
   }
   usbHostOut(pkt) { if (this.usbDev) this.usbDev.hostOut(pkt); }
+  usbControl(setup) {
+    if (!this.usbDev) return;
+    const s = Array.from(setup).map((x) => x & 255);
+    const bm = s[0], wlen = (s[6] || 0) | ((s[7] || 0) << 8);
+    if ((bm & 0x80) && wlen > 0) {
+      const data = this.usbDev.ctrlIn(s, wlen);
+      for (const x of data) this.usbTx.push(x & 0xff);
+    } else {
+      this.usbDev.ctrlNoData(s);
+    }
+  }
 
   // Feed USB-MIDI 4-byte event packets into the firmware's class RX ring
   // (ring 0x20000724, 1024 bytes; read/write indices u32 at 0x20000324/0x20000328).
