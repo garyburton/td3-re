@@ -39,6 +39,7 @@ class UsbDeviceController {
     this.rxQ = [];                       // host OUT packets (status word + data words)
     this.rxCur = null;
     this.hostAuto = false;               // host drains EP1 IN automatically after enum
+    this.ep1Xfer = 0;                    // remaining bytes of queued EP1 IN transfer
     const uc = b.uc, e = b.e;
     // The stock USB reset callback busy-waits on the TIMER16 mailbox 0x2000002c
     // inside the USB ISR; Unicorn cannot nest that IRQ, so complete it at the
@@ -85,17 +86,32 @@ class UsbDeviceController {
     if (wa === 0x50000014) { const old = this.regs.get(wa) ?? 0; this.regs.set(wa, old & ~v); return; }
     if (wa === 0x50000010) { this.regs.set(wa, v & ~0x20); return; }
     this.regs.set(wa, v);
-    if (wa === 0x50000834) { // DIEPEMPMSK -> TXFEMP IRQ for enabled IN endpoints
-      for (let ep = 0; ep < 4; ep++) {
-        if (v & (1 << ep)) {
-          const a = (0x50000908 + ep * 0x20) >>> 0;
-          this.regs.set(a, ((this.regs.get(a) ?? 0) | 0x80) >>> 0);
-          this.pendIn |= 1 << ep;
-          this.regs.set(0x50000014, ((this.regs.get(0x50000014) ?? 0) | 0x40000) >>> 0);
-          this.b.pend(67);
-        }
+    if (wa === 0x50000834) {
+      // EP0: TXFEMP IRQ -> stock FUN_0800c610 fills FIFO0 from the core buffer.
+      if (v & 1) {
+        const a = 0x50000908;
+        this.regs.set(a, ((this.regs.get(a) ?? 0) | 0x80) >>> 0);
+        this.pendIn |= 1;
+        this.regs.set(0x50000014, ((this.regs.get(0x50000014) ?? 0) | 0x40000) >>> 0);
+        this.b.pend(67);
       }
+      // EP1: snapshot the just-queued TX buffer now (stock reuses 0x200006e4
+      // for the next 64-byte chunk immediately after c8b0 returns).
+      if (v & 2) this.queueEp1FromCore();
     }
+  }
+  queueEp1FromCore() {
+    const c = this.core();
+    const ptr = this.b.u32((c + 0x5c) >>> 0) >>> 0; // ep1 buf
+    const len = this.b.u32((c + 0x60) >>> 0) >>> 0; // ep1 len
+    if (!ptr || !len) return;
+    const data = this.b.e.mem_read(ptr, len);
+    for (let i = 0; i < len; i += 4) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) w |= ((data[i + k] || 0) & 255) << (8 * k);
+      this.fifo[1].push(w >>> 0);
+    }
+    this.ep1Xfer = len;
   }
   raise(mask) {
     this.regs.set(0x50000014, ((this.regs.get(0x50000014) ?? 0) | mask) >>> 0);
@@ -192,23 +208,27 @@ class UsbDeviceController {
     this.run(3);
     this.run(3); // main loop drains the class ring
   }
-  // Host reads any queued IN endpoint 1 FIFO bytes and acks XFRC.
+  // Host reads queued IN endpoint 1 FIFO bytes in up to 64-byte packets. After
+  // each chunk, re-raise TXFEMP if EMPMSK is still set; XFRC only on the last.
   hostPoll() {
-    if (!this.hostAuto || !this.fifo[1].length) return;
-    const tsiz = (this.regs.get(0x50000930) ?? 0) >>> 0;
-    const xfer = tsiz & 0x7ffff;
-    if (xfer === 0) return;
+    if (!this.hostAuto || !this.fifo[1].length || this.ep1Xfer <= 0) return;
     const words = this.fifo[1];
-    const nw = (xfer + 3) >> 2;
+    const avail = words.length * 4;
+    const chunk = Math.min(64, this.ep1Xfer, avail);
+    if (chunk <= 0) return;
+    const nw = (chunk + 3) >> 2;
     if (words.length < nw) return;
     const ws = words.splice(0, nw);
-    const bytes = [];
-    for (let i = 0; i < xfer; i++) bytes.push((ws[i >> 2] >>> (8 * (i & 3))) & 255);
-    for (const x of bytes) this.b.usbTx.push(x);
-    const a = 0x50000928; // DIEPINT1 XFRC
-    this.regs.set(a, ((this.regs.get(a) ?? 0) | 1) >>> 0);
-    this.pendIn |= 1 << 1;
-    this.raise(0x40000);
+    for (let i = 0; i < chunk; i++) {
+      this.b.usbTx.push((ws[i >> 2] >>> (8 * (i & 3))) & 255);
+    }
+    this.ep1Xfer -= chunk;
+    if (this.ep1Xfer <= 0) {
+      const a = 0x50000928; // DIEPINT1 XFRC -> class callback clears busy flag
+      this.regs.set(a, ((this.regs.get(a) ?? 0) | 1) >>> 0);
+      this.pendIn |= 1 << 1;
+      this.raise(0x40000);
+    }
   }
 }
 
