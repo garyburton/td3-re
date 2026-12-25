@@ -21,11 +21,13 @@ const scriptPath = path.join(outDir, `${scenario}.script`);
 const lines = fs.readFileSync(scriptPath, 'utf8').split('\n');
 const actions = [];
 let init = null;
+let eeFile = null;
 for (const raw of lines) {
   const line = raw.replace(/#.*/, '').trim();
   if (!line) continue;
   const t = line.split(/\s+/);
   if (t[0] === 'init') { init = { bpm: Number(t[1]), group: parseInt(t[2], 16), mode: parseInt(t[3], 16) }; continue; }
+  if (t[0] === 'eeprom') { eeFile = t[1]; continue; }
   if (t[0] === 'key') actions.push({ op: 'key', id: Number(t[1]), hold: Number(t[2]), gap: Number(t[3]) });
   else if (t[0] === 'down') actions.push({ op: 'down', id: Number(t[1]) });
   else if (t[0] === 'up') actions.push({ op: 'up', id: Number(t[1]) });
@@ -39,6 +41,7 @@ const sha = (u8) => crypto.createHash('sha256').update(Buffer.from(u8)).digest('
 const b = new TD3Board(uc);
 b.init(image, { log: () => {} });
 b.loadState(JSON.parse(JSON.stringify(snapshot)));
+if (eeFile) b.eeprom = new Uint8Array(fs.readFileSync(path.join(outDir, eeFile)));
 b.adcChannels[0] = init.bpm; b.adcChannels[1] = init.group; b.adcChannels[2] = init.mode;
 for (let i = 0; i < 150; i++) b.runCycles(UNIT);
 b.midiTx.length = 0;
