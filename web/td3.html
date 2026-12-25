@@ -45,6 +45,7 @@
   .fkeys { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
   .fkey { background:#2a211b; border:1px solid #4a3c30; border-radius:8px; padding:8px 11px; color:var(--ink); cursor:pointer; display:flex; align-items:center; gap:7px; font:600 12px system-ui, sans-serif; }
   .fkey.down { background:#4a2c1c; border-color:var(--hot); }
+  .fkey.start { background:#5a2a14; border-color:#ff7a45; color:#ffe2cf; font-weight:700; }
   .fkey small { color:var(--dim); font-weight:500; }
   #log { background:#0d0b09; border:1px solid #2a241f; border-radius:9px; padding:9px; height:96px; overflow:auto; white-space:pre-wrap; font:11.5px/1.45 ui-monospace, Menlo, monospace; color:#cbbba3; }
   .audiorow { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
@@ -72,7 +73,8 @@
     <div class="chip"><div class="k">Insns</div><div class="v" id="insn">0</div></div>
     <div class="chip"><div class="k">Emu speed</div><div class="v" id="spd">—</div></div>
     <div class="chip"><div class="k">Pitch CV</div><div class="v" id="cv">—</div></div>
-    <div class="chip"><div class="k">Gate / Slide</div><div class="v" id="gate">—</div></div>
+    <div class="chip"><div class="k">Gate / Accent / Slide</div><div class="v" id="gate">—</div></div>
+    <div class="chip"><div class="k">MIDI OUT</div><div class="v" id="midi">—</div></div>
   </div>
 
   <div class="cols">
@@ -104,6 +106,10 @@
         <h2>Keyboard (keys ids 4–16) — click / tap to hold</h2>
         <div class="piano-wrap"><div class="piano" id="piano"></div></div>
         <div class="fkeys" id="fkeys"></div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="act" id="randBtn">Random pattern</button>
+          <button class="act" id="playBtn">START / STOP</button>
+        </div>
       </div>
 
       <div class="card">
@@ -123,7 +129,7 @@
         <div class="audiorow"><label>Env mod</label><input id="envm" type="range" min="0" max="3" value="1.6" step="0.05"><span class="val" id="envmv">1.6</span></div>
         <div class="audiorow"><label>Decay</label><input id="dec" type="range" min="0.03" max="1.2" value="0.28" step="0.01"><span class="val" id="decv">0.28</span></div>
         <div class="audiorow"><label>Volume</label><input id="vol" type="range" min="0" max="1" value="0.6" step="0.01"><span class="val" id="volv">0.60</span></div>
-        <div style="font-size:11px;color:var(--dim);line-height:1.5">Cutoff / resonance / decay / env are the analog controls the CPU never reads — emulated here in the synth. Pitch comes from TIMER1 CH0 CV (255 counts per semitone), slide from PA3; the gate is inferred from a held key in PATTERN WRITE (the CPU's gate line isn't decoded yet).</div>
+        <div style="font-size:11px;color:var(--dim);line-height:1.5">Cutoff / resonance / decay / env are the analog controls the CPU never reads — emulated here in the synth. Pitch comes from TIMER1 CH0 CV (255 counts per semitone, C2 = 65.4 Hz at CV 6120), gate from PB5, accent from PB3 (active low), slide from PA3. Press START/STOP (key id 1) to run the firmware's own sequencer on the pattern in its working buffer. Emulated time runs slower than wall time on this page (rate shown above), so playback sounds slow — the firmware itself is running at correct emulated timing.</div>
       </div>
       <div class="card">
         <h2>Log</h2>
@@ -149,8 +155,8 @@ const GROUP_ADC = [0x180, 0x400, 0x600, 0x800, 0x9f0, 0xbf0, 0xe00];
 const GROUP_NAMES = ['1', '2', '3', '4', '5', '6', '7'];
 
 let uc = null, board = null, snapshot = null, running = false;
-let ledWord = 0, gateNow = 0, slideNow = 0, cvNow = 0x17e8;
-let prevGate = 0, prevKeyIds = new Set();
+let ledWord = 0, gateNow = 0, slideNow = 0, accentNow = 0, cvNow = 0x17e8;
+let prevGate = 0, prevMidiLen = 0;
 
 // ---- build UI ----
 const whites = [
@@ -183,25 +189,25 @@ blacks.forEach((bk) => {
   el.innerHTML = `<span class="led" id="kled${bk.id}"></span><span class="lab">${bk.note}</span><span class="sub">${bk.sub}</span>`;
   piano.appendChild(el); keyEls[bk.id] = el;
 });
-// function keys: identified ones + remaining ids
+// function keys — all 11 ids identified from firmware 1.3.7 (see Notes)
 const fkeys = [
-  { id: 2, name: 'PITCH MODE', cls: 'fn' },
-  { id: 20, name: 'ACCENT (A)', cls: 'fn' },
-  { id: 21, name: 'SLIDE (B)', cls: 'fn' },
-  { id: 0, name: 'key 0', note: 'function key' },
-  { id: 1, name: 'key 1', note: 'function key' },
-  { id: 3, name: 'key 3', note: 'function key' },
-  { id: 17, name: 'key 17', note: 'function key' },
-  { id: 18, name: 'key 18', note: 'function key' },
-  { id: 19, name: 'key 19', note: 'function key' },
-  { id: 22, name: 'key 22', note: 'function key' },
-  { id: 23, name: 'key 23', note: 'function key' },
+  { id: 1, name: 'START/STOP', cls: 'start' },
+  { id: 2, name: 'PITCH MODE' },
+  { id: 20, name: 'TIME MODE' },
+  { id: 3, name: 'FUNCTION' },
+  { id: 0, name: 'CLEAR' },
+  { id: 22, name: 'BACK' },
+  { id: 23, name: 'WRITE/NEXT' },
+  { id: 17, name: 'DOWN' },
+  { id: 18, name: 'UP' },
+  { id: 19, name: 'ACCENT (A)' },
+  { id: 21, name: 'SLIDE (B)' },
 ];
 const fkWrap = $('fkeys');
 fkeys.forEach((f) => {
   const el = document.createElement('button');
-  el.className = 'fkey'; el.dataset.id = f.id;
-  el.innerHTML = `<span class="led" id="kled${f.id}"></span>${f.name}<small>${f.note || ''}</small>`;
+  el.className = 'fkey' + (f.cls ? ' ' + f.cls : ''); el.dataset.id = f.id;
+  el.innerHTML = `<span class="led" id="kled${f.id}"></span>${f.name}`;
   fkWrap.appendChild(el); keyEls[f.id] = el;
 });
 const groupSel = $('group');
@@ -259,6 +265,9 @@ function ensureAudio() {
   vca = AC.createGain(); vca.gain.value = 0.0001;
   master = AC.createGain(); master.gain.value = 0; master.gain.setTargetAtTime(params().vol, AC.currentTime, 0.05);
   osc.connect(filt); filt.connect(vca); vca.connect(master); master.connect(AC.destination);
+  const an = AC.createAnalyser(); an.fftSize = 2048; master.connect(an);
+  window.audioRms = () => { const buf = new Float32Array(an.fftSize); an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; return Math.sqrt(s / buf.length); };
+  window.__audio = { ctx: AC, filt, osc, vca, master };
   osc.start();
   $('audioBtn').textContent = 'Audio on';
   $('audionote').textContent = 'running';
@@ -276,33 +285,67 @@ function cvToFreq(cv) {
   return Math.min(1200, Math.max(20, f));
 }
 function audioStep() {
-  // Gate is inferred for now: a keyboard key held in PATTERN WRITE (pitch entry) sounds.
-  // (The CPU's own gate line isn't decoded yet — PA5/PB5 don't toggle on note release.)
-  let noteHeld = false;
-  for (const id of pressedKeys) if (id >= 4 && id <= 16) { noteHeld = true; break; }
-  gateNow = (noteHeld && curMode === '3') ? 1 : 0;
-  slideNow = (board.gpio[0].octl >> 3) & 1;
-  cvNow = board.timers[0x40000000].chcv[0];
+  // Real pin assignments found in firmware 1.3.7:
+  //   PB5 = gate (high while note sounds)
+  //   PB3 = accent (active low: low on accented notes)
+  //   PA3 = slide (high = slide/portamento)
+  const octlB = board.gpio[1].octl >>> 0;
+  gateNow = (octlB >>> 5) & 1;
+  accentNow = ((octlB >>> 3) & 1) === 0 ? 1 : 0;
+  slideNow = (board.gpio[0].octl >>> 3) & 1;
+  cvNow = board.timers[0x40000000].chcv[0] >>> 0;
   if (!AC) { prevGate = gateNow; return; }
   const t = AC.currentTime, p = params();
   const f = cvToFreq(cvNow);
+  const lvl = accentNow ? 0.95 : 0.62;
   if (gateNow && !prevGate) {
-    if (slideNow) osc.frequency.setTargetAtTime(f, t, 0.06); else osc.frequency.setValueAtTime(f, t);
+    if (slideNow) osc.frequency.setTargetAtTime(f, t, 0.05); else osc.frequency.setValueAtTime(f, t);
     vca.gain.cancelScheduledValues(t);
     vca.gain.setValueAtTime(Math.max(0.0001, vca.gain.value), t);
-    vca.gain.linearRampToValueAtTime(0.75, t + 0.004);
-    filt.Q.setTargetAtTime(p.res, t, 0.02);
+    vca.gain.linearRampToValueAtTime(lvl, t + 0.003);
+    filt.Q.setTargetAtTime(p.res + (accentNow ? 4 : 0), t, 0.02);
     filt.frequency.cancelScheduledValues(t);
-    filt.frequency.setValueAtTime(Math.min(9000, p.cut * (1 + p.envm)), t);
-    filt.frequency.setTargetAtTime(p.cut, t + 0.01, p.dec / 2.5);
+    const peak = Math.min(10000, p.cut * (1 + p.envm * (accentNow ? 1.7 : 1)));
+    filt.frequency.setValueAtTime(peak, t);
+    filt.frequency.setTargetAtTime(p.cut, t + 0.01, (p.dec * (accentNow ? 0.6 : 1)) / 2.5);
   } else if (!gateNow && prevGate) {
     vca.gain.cancelScheduledValues(t);
-    vca.gain.setTargetAtTime(0.0001, t, Math.max(0.01, p.dec * 0.6));
+    vca.gain.setTargetAtTime(0.0001, t, Math.max(0.01, p.dec * 0.55));
   } else if (gateNow) {
-    if (slideNow) osc.frequency.setTargetAtTime(f, t, 0.06); else osc.frequency.setTargetAtTime(f, t, 0.002);
+    if (slideNow) osc.frequency.setTargetAtTime(f, t, 0.05); else osc.frequency.setTargetAtTime(f, t, 0.003);
   }
   if (master) master.gain.setTargetAtTime(p.vol, t, 0.05);
   prevGate = gateNow;
+}
+
+// ---- random pattern / transport buttons ----
+function randomPattern() {
+  if (!board) return;
+  const scale = [0, 2, 3, 5, 7, 8, 10, 12, 14, 15, 17, 19, 20, 22, 24];
+  const stepChoices = [16, 16, 16, 8, 12];
+  const steps = stepChoices[Math.floor(Math.random() * stepChoices.length)];
+  const pat = new Uint8Array(0x38);
+  pat[0] = 0;
+  for (let i = 0; i < 16; i++) {
+    pat[1 + i] = (0x18 + scale[Math.floor(Math.random() * scale.length)]) & 0x7f;
+    pat[0x11 + i] = Math.random() < 0.25 ? 1 : 0; // accents
+    pat[0x21 + i] = Math.random() < 0.15 ? 1 : 0; // slides
+  }
+  pat[0x31] = 0; pat[0x32] = steps; pat[0x33] = 0;
+  const mask = (1 << steps) - 1;
+  pat[0x34] = mask & 0xff; pat[0x35] = (mask >> 8) & 0xff;
+  pat[0x36] = 0; pat[0x37] = 0;
+  board.e.mem_write(0x20000d54, pat);
+  log('random pattern written (' + steps + ' steps): ' + Array.from(pat.slice(1, 1 + steps)).map(x => (x & 0x7f).toString(16)).join(' '));
+}
+$('randBtn').addEventListener('click', randomPattern);
+$('playBtn').addEventListener('click', () => pressEmu(1, 30e6));
+// Hold a key for a number of EMULATED cycles (the page runs slower than wall time).
+let holdKey = null, holdUntil = 0;
+function pressEmu(id, cycles = 25e6) {
+  if (!board) return;
+  board.setKey(id, 1); holdKey = id; holdUntil = board.insnTotal + cycles;
+  const el = keyEls[id]; if (el) el.classList.add('down');
 }
 
 // requestAnimationFrame pauses in background/hidden tabs; fall back to a timer there.
@@ -329,9 +372,18 @@ function frame() {
   }
   ledWord = board.ledWord >>> 0;
   $('ledhex').textContent = '0x' + ledWord.toString(16).padStart(6, '0');
+  if (holdKey !== null && board.insnTotal >= holdUntil) {
+    board.setKey(holdKey, 0);
+    const el = keyEls[holdKey]; if (el) el.classList.remove('down');
+    holdKey = null;
+  }
   audioStep();
   $('cv').textContent = '0x' + (cvNow >>> 0).toString(16);
-  $('gate').textContent = (gateNow ? 'GATE' : '---') + ' / ' + (slideNow ? 'SLIDE' : '---');
+  $('gate').textContent = (gateNow ? 'GATE' : '---') + ' / ' + (accentNow ? 'ACC' : '---') + ' / ' + (slideNow ? 'SLIDE' : '---');
+  if (board.midiTx && board.midiTx.length) {
+    const n = board.midiTx.length;
+    $('midi').textContent = board.midiTx.slice(Math.max(0, n - 8)).map(x => x.toString(16).padStart(2, '0')).join(' ') + ' (' + n + ')';
+  }
   for (let id = 0; id < 24; id++) {
     const led = document.getElementById('kled' + id);
     if (led) led.classList.toggle('on', (ledWord & KEY_MASK[id]) !== 0);

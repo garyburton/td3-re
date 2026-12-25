@@ -154,41 +154,55 @@ What the model implements:
   is linear in the note byte (`0x3060 + 255*(note-0x0c)`), the emitted CV is `table - 9324`
   (uncalibrated default) so **255 counts per semitone, C (`note 0x18`, MIDI 36/C2) at CV 6120**.
   Verified on note entry in PITCH MODE (key id 2): C 6120, D 6630, E 7140, F 7395, G 7905,
-  A 8415, B 8925, C' 9180 (note byte `0xA4` = 0x24|top-C bit). **Gate = PA5** (GPIOA BOP/BC 0x20,
-  set on key-down, cleared on release), **slide = PA3** (0x8). Second PWM compare `0x40012C34`
-  (TIMER0 CH0) is the CC74 cutoff path on one board variant.
-- **USART0 / DMA ch2 / USB**: stubbed register files; TX status reports TXBE/TC. USB device not
-  modelled (DIN MIDI RX/TX via USART0 is available for later MIDI hooks).
+  A 8415, B 8925, C' 9180 (note byte `0xA4` = 0x24|top-C bit). **Gate = PB5** (GPIOB BOP/BC
+  `0x48000418`/`0x48000428` bit 0x20), **accent = PB3** (bit 0x8, active low: cleared on accented
+  notes, set on normal ones), **slide = PA3** (GPIOA bit 0x8, high = portamento). Verified against
+  the step player `FUN_08008004`. Second PWM compare `0x40012C34` (TIMER0 CH0) is the CC74 cutoff
+  path on one board variant.
+- **USART0 (DIN MIDI OUT)**: GD32F4-style layout — STAT0 at `0x1C` (TC bit 6, TBE bit 7),
+  STAT1 `0x20`, DATA at `0x28`; helpers `FUN_0800C20E` (poll flags) / `FUN_0800C1BC` (write DATA).
+  Playback sends `FA` on start, `F8` clocks (24 ppqn, one per TIMER13 tick), and note on/off with
+  velocity `0x50` (normal) / `0x70` (accent). Captured bytes live in `board.midiTx`; the page shows
+  them. (An earlier model put STAT0 at 0x00 / DATA at 0x04, which made every MIDI write poll bit 6
+  forever — that was the START/STOP "hang".)
+- **USB**: stubbed register file; USB device not modelled yet.
+- **Sequencer playback**: START/STOP (key 1, held ≥75 ms) → `FUN_08005F58` → `FUN_08007EA4`
+  enables TIMER13 (24 ppqn), loads the working pattern at `0x20000D54` and steps it in
+  `FUN_08008004`; TIMER14 ISR (`FUN_08008C2C`) does glide/portamento on the CV.
+  Pattern buffer layout (`0x20000D54`, 0x38 bytes): 0 flag, 1–16 pitches, 17–32 accent flags,
+  33–48 slide flags, 0x31 triplet, 0x32 steps, 0x34–35 note-start mask (u16), 0x36–37 rest mask.
 - **Snapshot**: `saveState()/loadState()` serialise all JS peripheral state + RAM + registers;
   `snapshot.json` (~135 KB) restores the main-loop state instantly.
 
-### Key ids discovered
+### Key ids (all 24)
 
 - Keyboard: ids `4..16` = C, C#, D, D#, E, F, F#, G, G#, A, A#, B, C (chromatic; whites are
   `4,6,8,9,11,13,15,16` = the printed 1–8 / notes C D E F G A B C; blacks are `5,7,10,12,14` =
   DEL INS CH COPY PASTE).
-- id 2 = **PITCH MODE** (entering it in PATTERN WRITE then a keyboard key writes a note and emits
-  its pitch CV).
-- ids 20/21 = **ACCENT / SLIDE** (A/B select; pressing them toggles their own LEDs and section
-  state `0x20000364+`).
-- Remaining function ids (0, 1, 3, 17, 18, 19, 22, 23) are the other 8 of FUNCTION / TIME MODE /
-  DOWN / UP / CLEAR / BACK / WRITE/NEXT / START/STOP — not all individually assigned yet
-  (START/STOP hasn't been triggered via the matrix in probes; press-time gating or mode coupling
-  still to pin down).
+- `0` = **CLEAR** (75 ms hold; calls `FUN_08002FBC`), `1` = **START/STOP** (75 ms hold;
+  `FUN_080083AC` checks its key state → start/stop), `2` = **PITCH MODE**, `3` = **FUNCTION**.
+- `17` = **DOWN**, `18` = **UP** (held with a note key: ±12 semitones; LEDs light while held),
+  `19` = **ACCENT** (A; in TIME MODE = REST), `20` = **TIME MODE**, `21` = **SLIDE** (B),
+  `22` = **BACK** (75 ms hold), `23` = **WRITE/NEXT** (75 ms hold; steps & plays the note).
+- The 75 ms keys act after a 15-tick countdown while held (command struct at `0x20000C0C`:
+  cmd/arg/arg2/countdown; START/STOP arg2=2, CLEAR arg2=1, BACK/WRITE-NEXT cmd 1/2). A short tap
+  does nothing — which is why probing them with 50 ms presses showed no effect.
 
 ## Browser page (new)
 
 `web/td3.html` loads the real image + board model + snapshot and runs the stock firmware's main
 loop in the page, with:
 
-- MODE / GROUP / TEMPO controls writing the three ADC channels; the piano (ids 4–16) + function
-  key buttons driving the key matrix; per-key LEDs + a 23-bit LED shift-register strip decoded
-  from the GPIO writes.
+- MODE / GROUP / TEMPO controls writing the three ADC channels; the piano (ids 4–16) + all 11
+  named function keys driving the key matrix; per-key LEDs + a 23-bit LED shift-register strip
+  decoded from the GPIO writes; MIDI OUT readout; START/STOP and Random pattern buttons.
 - A WebAudio synth driven by the firmware's own outputs: frequency from pitch CV (`C2=65.4 Hz` at
-  CV 6120, 255 counts/semitone), envelope gated by PA5, glide when PA3 (slide) is high; cutoff /
-  resonance / env-mod / decay / waveform are the analog controls the CPU doesn't read and are
-  emulated here.
-- `web/` assets needed: `td3emu.mjs`, `snapshot.json`, `stock.bin`, `unicorn_arm.js`.
+  CV 6120, 255 counts/semitone), envelope gated by PB5, accent (PB3 active low) boosting level &
+  filter env, glide when PA3 (slide) is high; cutoff / resonance / env-mod / decay / waveform are
+  the analog controls the CPU doesn't read and are emulated here. Keys are held for emulated
+  cycles (`pressEmu`) because the page runs slower than wall time.
+- `web/` assets needed: `td3emu.js` (copy of `emu/td3emu.mjs`), `snapshot.json`, `stock.bin`,
+  `unicorn_arm.js`.
 
 The old `web/index.html` (patched boot harness with the custom firmware button) is still there.
 
@@ -203,16 +217,17 @@ The old `web/index.html` (patched boot harness with the custom firmware button) 
 
 ## What is still missing (next milestones)
 
-1. Assign the remaining 8 function key ids (FUNCTION / TIME MODE / DOWN / UP / CLEAR / BACK /
-   WRITE/NEXT / START/STOP) and verify sequencer run/stop from the panel and MIDI clock path.
-2. Speed: headless run is ~7–13 M cycles/s in Node; the browser loop is time-sliced, so emulated
-   time runs slower than real time (UI shows the rate). Optimise hot MMIO hooks/ADC/DMA or offer a
-   faster clock ratio for demos.
-3. USB MIDI device emulation + USART0 MIDI (DIN) byte feed/inject so SysEx/patterns can be sent
-   from the page; the wiki's SysEx docs are already extracted in this tree.
-4. Audio polish: accent behaviour, distortion, real 303 envelope/filter curves.
-5. Custom firmware: port the sequencer/pattern logic from the decompiled functions (or n0nx0x2
-   concepts) onto a clean HAL, once the pin/register map above is filled in from the disassembly.
+1. Speed: ~7–13 M cycles/s in Node, ~3–4 M/s in the browser page against 168 MHz needed for real
+   time (~40× slow-motion wall time; emulated timing is correct). Needs optimising hot MMIO hooks /
+   the delay-loop timer reads, or a native build, before it is real-time listenable.
+2. USB MIDI device model + USART0 RX (DIN MIDI in: notes in PITCH MODE, MIDI/USB clock sources,
+   SysEx read/write `77`/`78`).
+3. Settings pages (sync via BACK+WRITE/NEXT, channel via FUNCTION+CH), track modes, tap write,
+   service modes (tuning tone, panel test, calibration).
+4. Pitch CV float calibration path (`FUN_0800D3A4`) and second board variant (CC74 PWM on TIMER0).
+5. Audio polish: real 303 envelope/filter curves, distortion.
+6. Custom firmware: port the sequencer/pattern logic from the decompiled functions (or n0nx0x2
+   concepts) onto a clean HAL.
 
 ## Run
 

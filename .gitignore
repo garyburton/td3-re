@@ -18,3 +18,11 @@ __pycache__/
 /irqtest.*
 /package.json
 /package-lock.json
+
+# ephemeral probe scripts
+/emu/seq*.mjs
+/emu/soak.mjs
+/emu/pa5.mjs
+/emu/expseq.mjs
+/emu/expstart.mjs
+/emu/expmodes.out

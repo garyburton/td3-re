@@ -580,11 +580,13 @@ export class TD3Board {
     }
   }
 
-  // ---------- USART0 ----------
+  // ---------- USART0 (GD32F3x0 layout: STAT0 @ 0x1C, STAT1 @ 0x20, DATA @ 0x04) ----------
   usartRead(wa) {
     const off = wa - 0x40013800;
-    if (off === 0x00) return (this.usart0.stat | 0xc0) >>> 0; // TXBE | TC
-    if (off === 0x04) return this.usart0.data >>> 0;
+    if (off === 0x1c) return (this.usart0.stat | 0xc0) >>> 0; // STAT0: TBE(7) | TC(6)
+    if (off === 0x20) return this.usart0.stat1 ? this.usart0.stat1 >>> 0 : 0; // STAT1
+    if (off === 0x00) return (this.usart0.stat | 0xc0) >>> 0; // legacy alias
+    if (off === 0x04 || off === 0x28) return this.usart0.data >>> 0;
     if (off === 0x08) return this.usart0.baud >>> 0;
     if (off === 0x0c) return this.usart0.ctl0 >>> 0;
     if (off === 0x10) return this.usart0.ctl1 >>> 0;
@@ -594,13 +596,18 @@ export class TD3Board {
   }
   usartWrite(wa, v) {
     const off = wa - 0x40013800;
-    if (off === 0x00) { this.usart0.stat &= v; return; }
-    if (off === 0x04) { this.usart0.data = v; return; }
-    if (off === 0x08) { this.usart0.baud = v; return; }
-    if (off === 0x0c) { this.usart0.ctl0 = v; return; }
-    if (off === 0x10) { this.usart0.ctl1 = v; return; }
-    if (off === 0x14) { this.usart0.ctl2 = v; return; }
-    if (off === 0x18) { this.usart0.gp = v; return; }
+    if (off === 0x1c || off === 0x00) { this.usart0.stat = (this.usart0.stat & v) | 0; return; }
+    if (off === 0x20) { this.usart0.stat1 = v >>> 0; return; }
+    if (off === 0x04 || off === 0x28) {
+      this.usart0.data = v & 0x1ff;
+      if (this.midiTx && this.midiTx.length < 2048) this.midiTx.push(v & 0xff);
+      return;
+    }
+    if (off === 0x08) { this.usart0.baud = v >>> 0; return; }
+    if (off === 0x0c) { this.usart0.ctl0 = v >>> 0; return; }
+    if (off === 0x10) { this.usart0.ctl1 = v >>> 0; return; }
+    if (off === 0x14) { this.usart0.ctl2 = v >>> 0; return; }
+    if (off === 0x18) { this.usart0.gp = v >>> 0; return; }
   }
 
   // ---------- USB (stub register file) ----------

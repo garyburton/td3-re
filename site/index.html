@@ -67,23 +67,23 @@ details > :last-child { margin-bottom: 1rem; }
 <main id="content" tabindex="-1">
 <h1>TD-3 EMU</h1>
 <p class="lede">The <strong>Behringer TD-3</strong>'s own firmware (1.3.7) running on an emulated GD32F350 board in the browser. No patches to the firmware: the CPU (Cortex-M4, via Unicorn compiled to WebAssembly) runs the real instruction stream, and a small JavaScript model supplies the rest of the chip and board — clocks, timers, SysTick, GPIO, the bit-banged I²C EEPROM, the ADC knobs, the 24-key matrix and the LED shift register.</p>
-<div class="status"><p><strong>Try it:</strong> <a href="emu/">the emulator</a> boots straight into the firmware's main loop from a snapshot. Turn the MODE switch to PATTERN WRITE, press PITCH MODE, then play the keys: the firmware itself computes the pitch CV that drives the synth.</p></div>
+<div class="status"><p><strong>Try it:</strong> <a href="emu/">the emulator</a> boots straight into the firmware's main loop from a snapshot. Click <em>Start audio</em>, hit <em>START / STOP</em> and the firmware's own sequencer plays the pattern (or press <em>Random pattern</em> first). Hit <em>PITCH MODE</em> in PATTERN WRITE and play the keys: the firmware computes the pitch CV that drives the synth.</p></div>
 
 <h2>What it is</h2>
 <ul>
 <li><strong>Real firmware.</strong> Behringer's official 1.3.7 update file (decoded from its unusual nibble-packed <code>.syx</code> to a flat 45,764-byte image at <code>0x08002800</code>) boots through its clock setup, flash-protection check, ADC calibration, EEPROM initialisation (it writes all 64 patterns and its defaults on blank EEPROM) and into its main superloop — with zero patches to the code.</li>
 <li><strong>Modelled board.</strong> GD32F350 peripherals: RCC ready flags, FMC option bytes, timers 0/1/2/5/13/14/15/16, SysTick at 1 kHz, GPIO with BOP/BC semantics, a pin-level I²C EEPROM slave (PB10 SCL / PB11 SDA), ADC scan + DMA ring for the TEMPO / TRACK-GROUP / MODE controls, level-shifted LED output (PB14 data, PB12 clock, PB13 latch) and the 8×3 key matrix (columns PB0–PB2, row counter clocked on PA6).</li>
 <li><strong>Interrupts done in JS.</strong> Unicorn's ARM MCLASS build has no NVIC, so the page pushes the 8-word exception frame, sets <code>LR=0xFFFFFFF9</code>, runs the real ISR and catches the EXC_RETURN.</li>
-<li><strong>Panel and audio.</strong> The emulator page reproduces the controls the CPU actually reads (MODE, TRACK/GROUP, TEMPO on ADC channels; the 13-note keyboard and function keys; per-key LEDs). A WebAudio voice is driven by the CPU's own outputs: pitch CV from TIMER1 CH0 (255 counts per semitone, C2 at CV 6120), slide from PA3, gate inferred while a note key is held in PITCH MODE. Cutoff, resonance, decay and waveform are the analog knobs the CPU never reads, so they live in the synth.</li>
+<li><strong>Panel and audio.</strong> All 24 keys are mapped (keyboard + CLEAR, START/STOP, PITCH MODE, TIME MODE, FUNCTION, DOWN, UP, ACCENT, SLIDE, BACK, WRITE/NEXT), the MODE / TRACK-GROUP / TEMPO controls drive the ADC channels, and the LED shift register is decoded from the firmware's pin writes. The WebAudio voice is driven by the CPU's real outputs: pitch CV from TIMER1 CH0 (255 counts per semitone, C2 at CV 6120), gate from PB5, accent from PB3 (active low), slide from PA3. MIDI OUT (DIN) bytes are captured from USART0 and shown on the page. Cutoff, resonance, decay and waveform are the analog knobs the CPU never reads, so they live in the synth.</li>
 <li><strong>Research notes.</strong> How the firmware was read (Ghidra headless), the key/knob/LED mappings, the pitch-CV formula and what is still open are in the <a href="notes/">Notes</a> and in the <a href="https://github.com/garyburton/td3-re">source repository</a>.</li>
 </ul>
 
 <h2>Not finished yet</h2>
 <ul>
-<li>The remaining function-key ids (FUNCTION, TIME MODE, DOWN/UP, CLEAR, BACK, WRITE/NEXT, START/STOP) aren't individually assigned yet, and sequencer playback hasn't been driven from the panel matrix.</li>
-<li>The CPU's gate line isn't decoded; the page infers gate from a held key for now.</li>
-<li>Emulated time runs slower than real time in the page (the rate is shown on screen).</li>
-<li>USB MIDI / DIN MIDI injection (SysEx, pattern load/save) isn't wired up.</li>
+<li>Emulated time runs much slower than real time in the page (~3–4 M cycles/s against 168 MHz, so ~40× slow-motion) even though emulated timing is correct. Making it listenable in real time needs optimisation or a native build.</li>
+<li>USB MIDI device model and DIN MIDI input (USART0 RX: notes in PITCH MODE, clock sources MIDI/USB, SysEx pattern read/write).</li>
+<li>Settings pages (sync source via BACK+WRITE/NEXT, channel via FUNCTION+CH), track modes, tap write and the service modes.</li>
+<li>Pitch CV calibration float mapping and the second board variant.</li>
 </ul>
 
 <h2>Credits and provenance</h2>
