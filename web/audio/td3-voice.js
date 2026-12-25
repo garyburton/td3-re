@@ -182,7 +182,10 @@ export class TD3Voice {
     this._dcY = 0.0;
 
     // ---- glide coefficient (pre-computed) ----
-    this._glideCoeff = smoothCoeff(sampleRate, 0.08);
+    // ~25 ms time constant: a slide reaches the target note in ~70 ms (the
+    // 303/TD-3 slide is a short smear, not a slow portamento).  80 ms tau made
+    // slides read as a second gliding voice.
+    this._glideCoeff = smoothCoeff(sampleRate, 0.025);
   }
 
   // -----------------------------------------------------------------------

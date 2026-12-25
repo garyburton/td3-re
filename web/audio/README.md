@@ -40,7 +40,7 @@ waveform square lowpass           gate
 | CV      | `board.timers[0x40000000].chcv[0]`   | 0–65535  | Pitch (6120 = C2 ≈ 65.4 Hz) |
 | Gate    | `board.gpio[1].octl >>> 5`           | 0/1      | Note on/off                 |
 | Accent  | `((board.gpio[1].octl >>> 3) & 1)===0`| 0/1     | Active-low → active-high    |
-| Slide   | `board.gpio[0].octl >>> 3`           | 0/1      | Portamento / glide          |
+| Slide   | `board.gpio[0].octl >>> 3`           | 0/1      | Portamento / glide (~25 ms τ, settles in ~70 ms) |
 
 ### Panel control mapping (0..1)
 
