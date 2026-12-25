@@ -40,6 +40,14 @@ export function builtinScenarios() {
     held("held_c1_r0_e0", { cutoff: 1, resonance: 0, envelope: 0 }),
     held("held_c05_r05_e05", { cutoff: 0.5, resonance: 0.5, envelope: 0.5 }),
     held("held_c0_r05_e0", { cutoff: 0, resonance: 0.5, envelope: 0 }),
+    // envelope-knob depth scenarios (cutoff low, res mid, decay 0.3): env 0 vs 1
+    held("held_c035_r05_e0_d03", { cutoff: 0.35, resonance: 0.5, envelope: 0, decay: 0.3 }),
+    held("held_c035_r05_e1_d03", { cutoff: 0.35, resonance: 0.5, envelope: 1, decay: 0.3 }),
+    {
+      name: "held_c035_r05_e1_d03_acc", dur: 3.0,
+      params: { ...base, cutoff: 0.35, resonance: 0.5, envelope: 1, decay: 0.3 },
+      pins: () => ({ cv: CV_136, gate: 1, accent: 1, slide: 0 }),
+    },
     {
       name: "sweep_cutoff", dur: 6.5,
       params: { ...base, resonance: 0.3, envelope: 0 },

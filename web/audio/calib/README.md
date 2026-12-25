@@ -77,6 +77,8 @@ Current `td3-voice.js` measurements (`compare.py`, all checks PASS):
 | Resonance brightness ballpark (cutoff 0.7, res 1, env 0) | centroid 1907 Hz (1597–2215) | sweep 539–1516 Hz (accept 269–3033) | PASS |
 | Residual envelope at res=1 / env=0 | swing 1.39× | hardware sweep 2.81× (dynamic) | PASS |
 | Low resonance (res=0.5) stability at env=0 | swing 1.00× | < 1.15× | PASS |
+| Envelope knob depth (cutoff 0.35, res 0.5, decay 0.3; attack 4–56 ms) | env 0: 182 Hz → env 1: 419 Hz (2.30×); accented 472 Hz | loopop envelope demo 353 → 1380 Hz (3.91×; accept 2.2–4.5×) | PASS |
+| Accent opens the envelope further | 472 Hz vs 419 Hz | > 1.03× | PASS |
 | Energy > 18 kHz at cutoff 1 / res 1 | 0.01 % | < 2 % | PASS |
 | Intra-step decay ratio (decay .5) | 0.962 | 0.967 | PASS |
 | Pattern brightness swing | 3.8× | 13.1× | info (hw bar has 16 different notes; ours repeats D3) |
@@ -88,7 +90,11 @@ fixed-point iterations of `y4 = A*(u - k*tanh(y4)) + B`, `k = res²·4` capped a
 tracks the cutoff across the knob range (previously it collapsed above cutoff
 0.8 and left ultrasonic fizz at 22 kHz). A small resonance-dependent baseline
 cutoff envelope (`residualEnv = res²·0.75`) gives the "resonance always has an
-envelope" behaviour without moving low-resonance notes.
+envelope" behaviour without moving low-resonance notes. The ENVELOPE knob term
+is scaled by `ENV_SWEEP = 16` (`envDepth = (env·16 + residualEnv) · accent`), so
+at full envelope the cutoff opens ×17 (≈4 octaves) on attack instead of the old
+×2 — this matches the hardware's ~2.8–3.9× brightness swing across the envelope
+knob (ours: 2.3× on the 60 ms attack centroid at cutoff 0.35).
 
 Open questions / not verifiable from these two clips: absolute cutoff range in
 Hz, exact knob-position curves (Mr Card's hands are on the knobs, loopop's

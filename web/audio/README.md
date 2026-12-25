@@ -48,7 +48,7 @@ waveform square lowpass           gate
 |---------------|----------------------------------------------------------|
 | cutoff        | 30–12 000 Hz, `30 * 400^cutoff`, + envelope sweep        |
 | resonance     | 0 → ~4.0 (self-oscillation threshold), quadratic curve    |
-| envelope      | Filter envelope depth multiplier (×1 normal, ×1.7 accent)|
+| envelope      | Filter env depth: cutoff ×(1 + 16·envelope) at full env (≈4 oct); ×1.7 more with accent; plus small residual resonance env (res²·0.75) even at env=0 |
 | decay         | 20 ms – 3 s, accent shortens ×0.6                        |
 | accent        | VCA accent boost: `0.55 + 0.45 * accent`                 |
 | distortion    | Drive 1–3, normalized tanh (`tanh(drive*x)/tanh(drive)`) |

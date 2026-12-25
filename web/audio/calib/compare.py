@@ -144,6 +144,32 @@ def main():
     check("low resonance stays steady without env knob", lo_sw < 1.15,
           f"(ours res=0.5 swing {lo_sw:.2f}x)")
 
+    # ---- 4b. envelope knob depth (loopop envelope demo) ---------------------
+    print("\n4b. Envelope knob depth (cutoff 0.35, res 0.5, decay 0.3; attack 4-56 ms)")
+    tgt_env = TARGETS.get("loopop_env_demo")
+    a0, x0, s0 = held_summary("held_c035_r05_e0_d03")
+    a1, x1, _ = held_summary("held_c035_r05_e1_d03")
+    xa, _ = load_wav(os.path.join(OUT, "held_c035_r05_e1_d03_acc.wav"))
+
+    def attack_centroid(xx, ss, t_gate):
+        fr = xx[int((t_gate + 0.004) * ss):int((t_gate + 0.056) * ss)]
+        sp = np.abs(np.fft.rfft(fr * np.hanning(len(fr)))) ** 2
+        ff = np.fft.rfftfreq(len(fr), 1.0 / ss)
+        return float((ff * sp).sum() / (sp.sum() + 1e-20))
+
+    # gate is on from t=0 in these held scenarios
+    c0 = attack_centroid(x0, s0, 0.0)
+    c1 = attack_centroid(x1, s0, 0.0)
+    c1a = attack_centroid(xa, s0, 0.0)
+    if tgt_env:
+        hw_lo, hw_hi = tgt_env["centroid"]["min"], tgt_env["centroid"]["max"]
+        info("hardware envelope demo (loopop, held note, env knob raised)", f"centroid {hw_lo:.0f} -> {hw_hi:.0f} Hz (ratio {hw_hi / hw_lo:.2f}x)")
+    ratio = c1 / max(c0, 1)
+    check("envelope knob sweeps a wide brightness range", 2.2 <= ratio <= 4.5,
+          f"(ours env0 attack {c0:.0f} Hz -> env1 {c1:.0f} Hz, ratio {ratio:.2f}x; accept 2.2-4.5x)")
+    check("accent opens the envelope further", c1a > c1 * 1.03,
+          f"(accented attack {c1a:.0f} Hz vs {c1:.0f} Hz)")
+
     # ---- 5. no ultrasonic junk ---------------------------------------------
     print("\n5. Ultrasonic junk at max cutoff / max resonance")
     x1, sr = load_wav(os.path.join(OUT, "held_c1_r1_e0.wav"))

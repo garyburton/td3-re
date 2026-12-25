@@ -73,6 +73,9 @@ function smoothCoeff(sampleRate, tau) {
 }
 
 /** Clamp value to [lo, hi], returning NaN → lo. */
+// Envelope → cutoff modulation scale (1.0 = old behaviour: cutoff x2 at env=1)
+const ENV_SWEEP = 16.0;
+
 function clamp(v, lo, hi) {
   if (typeof v !== 'number' || !isFinite(v)) return lo;
   return v < lo ? lo : v > hi ? hi : v;
@@ -450,8 +453,12 @@ export class TD3Voice {
     // envelope is all the way down").  Add a small resonance-dependent term.
     const residualEnv = resKnob * resKnob * 0.75;
 
-    // Envelope modulation depth
-    const envDepth = (envMod + residualEnv) * (isAccented ? 1.7 : 1.0);
+    // Envelope modulation depth.  The ENVELOPE knob needs to sweep a wide range
+    // (loopop's hardware envelope demo moves brightness ~2.8x across the knob,
+    // ~1.5 octaves of filter opening), so the knob term is scaled by ENV_SWEEP
+    // on top of the residual term.  At env=1 (unaccented) the cutoff opens by
+    // ENV_SWEEP octaves-ish (base * (1 + ENV_SWEEP)); accent adds x1.7.
+    const envDepth = (envMod * ENV_SWEEP + residualEnv) * (isAccented ? 1.7 : 1.0);
     const envAmount = this._env * envDepth;
 
     // Effective cutoff: base + envelope sweep up
