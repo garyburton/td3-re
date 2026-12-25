@@ -170,6 +170,41 @@ def main():
     check("accent opens the envelope further", c1a > c1 * 1.03,
           f"(accented attack {c1a:.0f} Hz vs {c1:.0f} Hz)")
 
+    # ---- 4c. slide glide (Mr Card hardware slides) --------------------------
+    print("\n4c. Slide glide (D3 -> C4 legato at t=0.4 s)")
+    tgt_slide = (TARGETS.get("mrcard_pattern") or {}).get("slides")
+    xs, ss = load_wav(os.path.join(OUT, "slide_glide.wav"))
+    ts = np.arange(0.30, 0.70, 0.005)
+    ps = []
+    for tt in ts:
+        f0v, hh = f0_harmonic(xs[int(tt * ss):int((tt + 0.025) * ss)], ss)
+        ps.append(f0v if (f0v > 0 and hh > 0.5) else 0.0)
+    ps = np.array(ps)
+    okmask = ps > 0
+    start_p = float(np.median(ps[(ts >= 0.30) & (ts < 0.39) & okmask])) if np.any((ts >= 0.30) & (ts < 0.39) & okmask) else 0.0
+    tgt_p = float(np.median(ps[(ts >= 0.60) & okmask])) if np.any((ts >= 0.60) & okmask) else 0.0
+    settle_ms = None
+    if start_p and tgt_p and abs(tgt_p - start_p) > 20:
+        prog = (ps - start_p) / (tgt_p - start_p)
+        hits = [tt for tt, v, ok in zip(ts, prog, okmask) if ok and tt >= 0.4 and v > 0.95]
+        if hits:
+            settle_ms = (hits[0] - 0.4) * 1000.0
+    blocks = []
+    for dt in np.arange(-0.04, 0.05, 0.01):
+        seg = xs[int((0.4 + dt) * ss):int((0.4 + dt) * ss) + int(0.01 * ss)]
+        blocks.append(float(np.sqrt((seg ** 2).mean())))
+    before = float(np.median(blocks[:3])) if blocks else 0.0
+    after = float(np.median(blocks[5:])) if blocks else 0.0
+    dip = (min(blocks[2:5]) / min(before, after)) if before > 0 and after > 0 else 0.0
+    lvl = after / before if before > 0 else 0.0
+    if tgt_slide:
+        info("hardware slides (Mr Card)", f"settle 95% {tgt_slide['settle_95_ms_median']} ms (p25-p75 {tgt_slide['settle_95_ms_p25_p75']}), boundary dip {tgt_slide['boundary_dip_ratio']}, level after/before {tgt_slide['level_after_vs_before']}")
+    info("ours", f"settle 95% {settle_ms:.0f} ms, boundary dip {dip:.2f}, level after/before {lvl:.2f}")
+    check("slide settles in the hardware time range", settle_ms is not None and 50 <= settle_ms <= 110,
+          f"(ours {settle_ms:.0f} ms; accept 50-110 ms, hardware 75 ms)")
+    check("slide boundary has no level dip and no retrigger boost", 0.7 <= dip <= 1.05 and 0.8 <= lvl <= 1.1,
+          f"(dip {dip:.2f}, after/before {lvl:.2f})")
+
     # ---- 5. no ultrasonic junk ---------------------------------------------
     print("\n5. Ultrasonic junk at max cutoff / max resonance")
     x1, sr = load_wav(os.path.join(OUT, "held_c1_r1_e0.wav"))

@@ -27,7 +27,25 @@
    "note": "bar centroids are whole-bar (16-note) features; low/high groups are the 25th/75th percentile medians over the clip",
    "intra_step_decay_ratio": 0.967,
    "intra_step_decay_ratio_n": 85,
-   "gate_fraction_of_step": 0.952
+   "gate_fraction_of_step": 0.952,
+   "slides": {
+    "glide_steps_detected": [
+     4,
+     7,
+     9,
+     15
+    ],
+    "settle_95_ms_median": 75.0,
+    "settle_95_ms_p25_p75": [
+     62.5,
+     80.0
+    ],
+    "tau_ms_estimate": 39.9,
+    "level_after_vs_before": 0.942,
+    "boundary_dip_ratio": 0.976,
+    "notes": "glide starts at the previous pitch and settles at the target; level is flat across the boundary (no envelope retrigger); the target is ~0.9 of the preceding level (natural decay continues)",
+    "n_events": 15
+   }
   },
   "loopop_res_max_env0": {
    "n": 10,

@@ -49,6 +49,14 @@ export function builtinScenarios() {
       pins: () => ({ cv: CV_136, gate: 1, accent: 1, slide: 0 }),
     },
     {
+      // slide glide timing: D3 held, then a legato slide up to C4 at t = 0.4 s
+      name: "slide_glide", dur: 1.2,
+      params: { ...base, cutoff: 0.55, resonance: 0.4, envelope: 0.4, decay: 0.5 },
+      pins: (t) => (t < 0.4
+        ? { cv: CV_D3, gate: 1, accent: 0, slide: 0 }
+        : { cv: cvForHz(261.63), gate: 1, accent: 0, slide: 1 }),
+    },
+    {
       name: "sweep_cutoff", dur: 6.5,
       params: { ...base, resonance: 0.3, envelope: 0 },
       sweeps: { cutoff: [0, 1, 0.5, 4.5] },

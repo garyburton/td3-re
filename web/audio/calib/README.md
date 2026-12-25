@@ -66,6 +66,12 @@ Hardware targets extracted from the clips:
 - **Pattern brightness swing** (Mr Card) — whole-bar centroid low ≈ 162 Hz, high
   ≈ 2121 Hz (13.1× swing over the cutoff sweeps); note step 0.1339 s, gate ≈ 95 %
   of a step, intra-step decay ratio 0.967.
+- **Slides** (Mr Card) — the pattern contains true slides (steps 4, 7, 9, 15 of the
+  bar; e.g. B3→D#3 down and D3→C4 up). Pitch starts at the previous note and settles
+  95 % of the interval in 75 ms (p25–p75 62–80 ms; τ ≈ 25–40 ms). The level is flat
+  across the slide boundary (boundary dip 0.98, no attack transient — the envelope
+  does NOT retrigger); the target sits at ≈0.94 of the previous level, i.e. the
+  natural envelope decay simply continues (the clip's decay is long).
 
 Current `td3-voice.js` measurements (`compare.py`, all checks PASS):
 
@@ -81,6 +87,8 @@ Current `td3-voice.js` measurements (`compare.py`, all checks PASS):
 | Accent opens the envelope further | 472 Hz vs 419 Hz | > 1.03× | PASS |
 | Energy > 18 kHz at cutoff 1 / res 1 | 0.01 % | < 2 % | PASS |
 | Intra-step decay ratio (decay .5) | 0.962 | 0.967 | PASS |
+| Slide glide settle 95 % (D3→C4 legato) | 65 ms | 75 ms (62–80) | PASS |
+| Slide boundary level (dip / after-before) | 0.89 / 0.86 | 0.98 / 0.94 | PASS |
 | Pattern brightness swing | 3.8× | 13.1× | info (hw bar has 16 different notes; ours repeats D3) |
 
 Filter change made from these measurements: the old Euler one-pole cascade was

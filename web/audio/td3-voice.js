@@ -49,8 +49,8 @@
  *     cv:      raw TIMER1 count (0..65535); 6120 = C2 (65.406 Hz), ~255/semitone.
  *     gate:    0 or 1 — note on/off.
  *     accent:  0 or 1 — accent active-high for the current note.
- *     slide:   0 or 1 — portamento / glide (no gate retrigger; envelope is
- *                        re-opened to full level so slide notes stay audible).
+ *     slide:   0 or 1 — portamento / glide (~25 ms tau); no envelope retrigger
+ *                        (matches hardware: level flat across the slide).
  *   // Any subset of keys; missing keys keep their last value.
  *
  *   voice.processSample() → Float32 sample in [-1, 1] (soft-clipped).
@@ -183,9 +183,10 @@ export class TD3Voice {
     this._dcY = 0.0;
 
     // ---- glide coefficient (pre-computed) ----
-    // ~12 ms time constant: a slide reaches the target note in ~35 ms (the
-    // 303/TD-3 slide is a short smear, not a slow portamento).
-    this._glideCoeff = smoothCoeff(sampleRate, 0.012);
+    // Slide glide time constant: the Mr Card TD-3 hardware clip's slides
+    // settle 95 % of the interval in ~75 ms (pitch track, steps 6->7 and
+    // 14->15), i.e. an exponential tau of ~25 ms.
+    this._glideCoeff = smoothCoeff(sampleRate, 0.025);
 
     // ---- accent gain smoother (avoids a click when accent switches mid-note) ----
     this._accentGain = 1.0;
@@ -379,14 +380,10 @@ export class TD3Voice {
     // Accent shortens decay
     const decayTime = isAccented ? decayBase * 0.6 : decayBase;
 
-    // Slide/legato notes don't get a fresh gate edge, but they must not sink
-    // into a quiet/dull ghost either: while the slide pin is asserted with the
-    // gate open, re-open the envelope to full level (same attack as a normal
-    // note, minus the gate retrigger) so the slide note is as loud and bright
-    // as the notes around it.
-    if (gate && this._slide && this._env < 1.0 - 1e-6) {
-      this._envTarget = 1.0;
-    }
+    // Slide/legato: NO envelope retrigger (hardware measurement on the Mr Card
+    // clip: level is flat across the slide boundary with no attack transient,
+    // the envelope just keeps its natural decay).  A slide stays audible when
+    // the DECAY knob is long enough, exactly as on the hardware.
 
     // Envelope state machine: attack → decay (gate on) or release (gate off)
     // _envTarget is 1.0 during attack, 0.0 otherwise

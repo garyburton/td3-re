@@ -93,6 +93,61 @@ def main():
                 fracs.append((above[-1] + 1) * 0.005 / STEP)
         T["mrcard_pattern"]["gate_fraction_of_step"] = round(float(np.median(fracs)), 3) if fracs else None
 
+        # ---- slide measurements -------------------------------------------------
+        # Detect glide steps: pitch at +20 ms vs +110 ms of a step differs > 2 semitones.
+        def _f0(seg):
+            seg = seg - seg.mean()
+            if np.sqrt((seg ** 2).mean()) < 0.01:
+                return 0.0
+            c = np.correlate(seg, seg, "full")[len(seg) - 1:]
+            c = c / (c[0] + 1e-12)
+            a, b = int(sr / 500), int(sr / 50)
+            i = int(np.argmax(c[a:b]))
+            return float(sr / (a + i)) if c[a + i] >= 0.4 else 0.0
+
+        loud_bars = [2, 3, 4, 5, 13, 14, 15, 23, 24]
+        settle, tau_est, lvl_ratio, bd_dip = [], [], [], []
+        glide_steps = set()
+        for b in loud_bars:
+            for st in range(16):
+                t0 = b * BAR + st * STEP
+                p_early = _f0(x[int((t0 + 0.02) * sr):int((t0 + 0.045) * sr)])
+                p_late = _f0(x[int((t0 + 0.10) * sr):int((t0 + 0.125) * sr)])
+                if p_early > 0 and p_late > 0 and abs(12 * np.log2(p_late / p_early)) > 2.0:
+                    glide_steps.add(st)
+                    ts = np.arange(0.005, STEP - 0.02, 0.005)
+                    ps = [_f0(x[int((t0 + t) * sr):int((t0 + t + 0.025) * sr)]) for t in ts]
+                    ps = [p for p in ps if p > 0]
+                    if len(ps) < 10:
+                        continue
+                    start, target = ps[0], np.median(ps[-4:])
+                    if abs(target - start) < 15:
+                        continue
+                    prog = [(p - start) / (target - start) for p in ps]
+                    idx = [k for k, v in enumerate(prog) if v > 0.95]
+                    if idx:
+                        settle.append(ts[idx[0]] * 1000)
+                    fit = [(t * 1000) / max(1e-6, -np.log(max(1e-6, 1 - v))) for t, v in zip(ts, prog) if 0.1 < v < 0.8]
+                    if fit:
+                        tau_est.append(float(np.median(fit)))
+                    blocks = [np.sqrt((x[int((t0 + dt) * sr):int((t0 + dt) * sr) + 480] ** 2).mean())
+                              for dt in np.arange(-0.04, 0.05, 0.01)]
+                    before, after = np.median(blocks[:3]), np.median(blocks[5:])
+                    if before > 0.01 and after > 0.01:
+                        lvl_ratio.append(float(after / before))
+                        bd_dip.append(float(min(blocks[2:5]) / min(before, after)))
+        if settle:
+            T["mrcard_pattern"]["slides"] = {
+                "glide_steps_detected": sorted(int(g) for g in glide_steps),
+                "settle_95_ms_median": round(float(np.median(settle)), 1),
+                "settle_95_ms_p25_p75": [round(float(v), 1) for v in np.percentile(settle, [25, 75])],
+                "tau_ms_estimate": round(float(np.median(tau_est)), 1) if tau_est else None,
+                "level_after_vs_before": round(float(np.median(lvl_ratio)), 3) if lvl_ratio else None,
+                "boundary_dip_ratio": round(float(np.median(bd_dip)), 3) if bd_dip else None,
+                "notes": "glide starts at the previous pitch and settles at the target; level is flat across the boundary (no envelope retrigger); the target is ~0.9 of the preceding level (natural decay continues)",
+                "n_events": len(settle),
+            }
+
     # ---------- loopop held-note demos ----------
     p = os.path.join(RAW, "loopop_310_415.wav")
     if os.path.exists(p):
