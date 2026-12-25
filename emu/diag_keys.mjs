@@ -1,0 +1,47 @@
+import fs from 'fs';
+import { createRequire } from 'module';
+import { TD3Board } from './td3emu.mjs';
+const require = createRequire(import.meta.url);
+const MUnicorn = require('/workspace/td3-re/unicorn.js/dist/unicorn_arm.js');
+const uc = await MUnicorn();
+const image = fs.readFileSync('/workspace/td3-re/fw/td3_1.3.7_app.bin');
+const snap = JSON.parse(fs.readFileSync('/workspace/td3-re/emu/snapshot.json', 'utf8'));
+const funcs = fs.readFileSync('/workspace/td3-re/ghidra_out/functions.tsv', 'utf8').trim().split('\n').map(l => { const [a, n] = l.split('\t'); return { a: parseInt(a, 16), n }; }).sort((x, y) => x.a - y.a);
+const fnOf = (pc) => { let r = '?'; for (const f of funcs) { if (f.a <= pc) r = f.n; else break; } return r; };
+const b = new TD3Board(uc);
+b.init(image, { log: () => {} });
+b.loadState(JSON.parse(JSON.stringify(snap)));
+b.adcChannels[0] = 1527; b.adcChannels[1] = 0x400; b.adcChannels[2] = 0x200;
+const UNIT = 84000; let rel = 0;
+const ev = [];
+const ranges = [[0x20000360, 0x20000390], [0x20000c00, 0x20000c30], [0x20000460, 0x20000480]];
+b.e.hook_add(uc.HOOK_MEM_WRITE, (h, t, a, s, v) => {
+  a = Number(a) >>> 0;
+  if (ranges.some(([x, y]) => a >= x && a <= y)) {
+    const pc = (b.e.reg_read_i32(uc.ARM_REG_PC) >>> 0) & ~1;
+    ev.push(`u${rel} w[${a.toString(16)}]=${(Number(v) >>> 0).toString(16)} @${fnOf(pc)}`);
+  }
+}, null, 0x20000360, 0x2000047f);
+const pump = (n) => { for (let i = 0; i < n; i++) { rel++; b.runCycles(UNIT); } };
+const mark = (s) => ev.push('--- ' + s + ' (u' + rel + ')');
+const tap = (id) => { b.setKey(id, 1); pump(60); b.setKey(id, 0); pump(60); };
+const hold = (id, n = 250) => { b.setKey(id, 1); pump(n); b.setKey(id, 0); pump(60); };
+pump(150);
+mark('warm');
+tap(2); mark('tap pitch');
+tap(4); mark('tap C');
+tap(6); mark('tap D');
+tap(23); mark('tap 23 (write/next short)');
+tap(22); mark('tap 22 (back short)');
+tap(14); mark('tap 14 black');
+hold(23, 250); mark('hold 23');
+hold(22, 250); mark('hold 22');
+tap(3); mark('tap func');
+tap(0); mark('tap 0 clear short');
+hold(0, 250); mark('hold 0 clear long');
+tap(4); mark('tap C after clear?');
+tap(20); mark('tap time');
+tap(23); mark('tap 23 in time');
+tap(0, 250); mark('hold 0 in time');
+console.log(ev.filter((x, i) => i < 200).join('\n'));
+console.log('total', ev.length);
