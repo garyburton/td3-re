@@ -37,6 +37,7 @@ for (const raw of lines) {
   else if (t[0] === 'urx') actions.push({ op: 'urx', bytes: t.slice(1).map((x) => parseInt(x, 16) & 0xff) });
   else if (t[0] === 'usbcfg') actions.push({ op: 'usbcfg' });
   else if (t[0] === 'usbenum') actions.push({ op: 'usbenum' });
+  else if (t[0] === 'uep') actions.push({ op: 'uep', bytes: t.slice(1).map((x) => parseInt(x, 16) & 0xff) });
   else throw new Error('bad script line: ' + raw);
 }
 if (!init) init = { bpm: 1527, group: 0x400, mode: 0x200 };
@@ -94,6 +95,7 @@ for (const a of actions) {
   else if (a.op === 'urx') b.usbMidiRx(a.bytes);
   else if (a.op === 'usbcfg') b.usbAttach();
   else if (a.op === 'usbenum') b.usbEnumerate();
+  else if (a.op === 'uep') b.usbHostOut(a.bytes);
 }
 const final = observe();
 console.log(`recorded ${scenario} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${u} units, ${events.length} events`);

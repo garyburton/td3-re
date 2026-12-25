@@ -36,6 +36,9 @@ class UsbDeviceController {
     this.pendIn = 0;
     this.pendOut = 0;
     this.fifo = [[], [], [], []];        // per-endpoint IN FIFO word queues
+    this.rxQ = [];                       // host OUT packets (status word + data words)
+    this.rxCur = null;
+    this.hostAuto = false;               // host drains EP1 IN automatically after enum
     const uc = b.uc, e = b.e;
     // The stock USB reset callback busy-waits on the TIMER16 mailbox 0x2000002c
     // inside the USB ISR; Unicorn cannot nest that IRQ, so complete it at the
@@ -47,7 +50,20 @@ class UsbDeviceController {
     wa = wa >>> 0;
     if (wa === 0x50000818) return (this.regs.get(wa) ?? 0) >>> 0;
     if (wa === 0x5000081c) return (this.pendIn | this.pendOut) >>> 0;
-    if (wa >= 0x50001000 && wa < 0x50004000) {
+    if (wa === 0x50000020) { // GRXSTSP: pop RX packet status
+      const pk = this.rxQ.shift();
+      if (!pk) return 0;
+      this.rxCur = pk;
+      this.regs.set(0x50000014, ((this.regs.get(0x50000014) ?? 0) & ~0x10) >>> 0);
+      return pk.status >>> 0;
+    }
+    if (wa >= 0x50001000 && wa < 0x50002000) { // RX FIFO read port (c428)
+      if (this.rxCur && this.rxCur.pos < this.rxCur.words.length) {
+        return this.rxCur.words[this.rxCur.pos++] >>> 0;
+      }
+      return 0;
+    }
+    if (wa >= 0x50002000 && wa < 0x50004000) {
       const ep = (wa - 0x50001000) >> 12;
       return (this.fifo[ep].shift() ?? 0) >>> 0;
     }
@@ -55,7 +71,6 @@ class UsbDeviceController {
   }
   write(wa, v) {
     wa = wa >>> 0; v = v >>> 0;
-    this.b.captureUsbMidiTx(wa, v);
     if (wa >= 0x50001000 && wa < 0x50004000) {
       const ep = (wa - 0x50001000) >> 12;
       this.fifo[ep].push(v >>> 0);
@@ -155,6 +170,45 @@ class UsbDeviceController {
     const stt = this.coreState();
     if (stt === 4) { this.run(3); this.ackIn(0); }
     else if (stt === 5) this.ackOut(0);
+  }
+  // Host sends one 4-byte USB-MIDI event packet to OUT endpoint 2 through RX FIFO.
+  hostOut(data) {
+    const d = Array.from(data).map((x) => x & 255);
+    const words = [];
+    for (let i = 0; i < d.length; i += 4) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) w |= ((d[i + k] || 0) & 255) << (8 * k);
+      words.push(w >>> 0);
+    }
+    const status = (((2 << 17) | (d.length << 4) | 2) >>> 0); // pktst=OUT data, ep2
+    this.rxQ.push({ status, words, pos: 0 });
+    this.regs.set(0x50000014, ((this.regs.get(0x50000014) ?? 0) | 0x10) >>> 0); // RXFLVL
+    this.b.pend(67);
+    this.run(3);
+    // OUT endpoint 2 transfer complete -> class callback pushes data into MIDI ring.
+    this.regs.set(0x50000b48, ((this.regs.get(0x50000b48) ?? 0) | 1) >>> 0);
+    this.pendOut |= 1 << 18;
+    this.raise(0x80000);
+    this.run(3);
+    this.run(3); // main loop drains the class ring
+  }
+  // Host reads any queued IN endpoint 1 FIFO bytes and acks XFRC.
+  hostPoll() {
+    if (!this.hostAuto || !this.fifo[1].length) return;
+    const tsiz = (this.regs.get(0x50000930) ?? 0) >>> 0;
+    const xfer = tsiz & 0x7ffff;
+    if (xfer === 0) return;
+    const words = this.fifo[1];
+    const nw = (xfer + 3) >> 2;
+    if (words.length < nw) return;
+    const ws = words.splice(0, nw);
+    const bytes = [];
+    for (let i = 0; i < xfer; i++) bytes.push((ws[i >> 2] >>> (8 * (i & 3))) & 255);
+    for (const x of bytes) this.b.usbTx.push(x);
+    const a = 0x50000928; // DIEPINT1 XFRC
+    this.regs.set(a, ((this.regs.get(a) ?? 0) | 1) >>> 0);
+    this.pendIn |= 1 << 1;
+    this.raise(0x40000);
   }
 }
 
@@ -807,7 +861,9 @@ export class TD3Board {
     d.ctrlNoData([0x00, 0x05, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00]);
     d.ctrlNoData([0x00, 0x09, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00]);
     req([0x80, 0x08, 0x00, 0x00, 0x00, 0x00, 1, 0x00], 1);
+    d.hostAuto = true;
   }
+  usbHostOut(pkt) { if (this.usbDev) this.usbDev.hostOut(pkt); }
 
   // Feed USB-MIDI 4-byte event packets into the firmware's class RX ring
   // (ring 0x20000724, 1024 bytes; read/write indices u32 at 0x20000324/0x20000328).
@@ -976,6 +1032,7 @@ export class TD3Board {
       this.insnTotal += step;
       this.advanceTimers(step);
       this.serviceInterrupts();
+      if (this.usbDev) this.usbDev.hostPoll();
       left -= step;
     }
     return true;
