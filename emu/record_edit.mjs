@@ -42,6 +42,7 @@ for (const raw of lines) {
   else if (t[0] === 'uep') actions.push({ op: 'uep', bytes: t.slice(1).map((x) => parseInt(x, 16) & 0xff) });
   else if (t[0] === 'uctrl') actions.push({ op: 'uctrl', bytes: t.slice(1).map((x) => parseInt(x, 16) & 0xff) });
   else if (t[0] === 'trig') actions.push({ op: 'trig', level: Number(t[1]) });
+  else if (t[0] === 'trigclk') actions.push({ op: 'trigclk' });
   else throw new Error('bad script line: ' + raw);
 }
 if (!init) init = { bpm: 1527, group: 0x400, mode: 0x200 };
@@ -130,6 +131,7 @@ for (const a of actions) {
   else if (a.op === 'uep') b.usbHostOut(a.bytes);
   else if (a.op === 'uctrl') b.usbControl(a.bytes);
   else if (a.op === 'trig') b.trigInput(a.level);
+  else if (a.op === 'trigclk') b.trigClockEdge();
 }
 const final = observe();
 console.log(`recorded ${scenario} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${u} units, ${events.length} events`);

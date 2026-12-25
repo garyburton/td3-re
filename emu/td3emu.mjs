@@ -471,6 +471,15 @@ export class TD3Board {
       this.pend(7);
     }
   }
+  // TIMER2 CH0 input capture: rising clock edge on TRIG clock channel captures CNT into CHCV0.
+  trigClockEdge() {
+    const t = this.timers[0x40000400];
+    if (!t) return;
+    const cnt = Math.floor(t.acc / (t.psc + 1)) & 0xffff;
+    t.chcv[0] = cnt >>> 0;
+    t.intf |= 2;
+    if (t.dmainten & 2) this.pend(16);
+  }
   gpioRead(addr) {
     const p = this.gpioPort(addr); if (!p) return 0;
     const g = this.gpio[p.i]; const r = p.reg & ~3;
