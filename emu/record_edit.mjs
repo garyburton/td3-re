@@ -33,6 +33,7 @@ for (const raw of lines) {
   else if (t[0] === 'up') actions.push({ op: 'up', id: Number(t[1]) });
   else if (t[0] === 'wait') actions.push({ op: 'wait', n: Number(t[1]) });
   else if (t[0] === 'adc') actions.push({ op: 'adc', ch: Number(t[1]), val: parseInt(t[2], 16), n: Number(t[3]) });
+  else if (t[0] === 'rx') actions.push({ op: 'rx', bytes: t.slice(1).map((x) => parseInt(x, 16) & 0xff) });
   else throw new Error('bad script line: ' + raw);
 }
 if (!init) init = { bpm: 1527, group: 0x400, mode: 0x200 };
@@ -83,6 +84,7 @@ for (const a of actions) {
   else if (a.op === 'up') b.setKey(a.id, 0);
   else if (a.op === 'wait') runUnits(a.n);
   else if (a.op === 'adc') { b.adcChannels[a.ch] = a.val; runUnits(a.n); }
+  else if (a.op === 'rx') b.midiRx(a.bytes);
 }
 const final = observe();
 console.log(`recorded ${scenario} in ${((Date.now() - t0) / 1000).toFixed(1)} s, ${u} units, ${events.length} events`);

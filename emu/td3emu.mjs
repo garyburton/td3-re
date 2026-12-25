@@ -72,6 +72,8 @@ export class TD3Board {
     this.idToBlockCol = [];
     this.blockColToId.forEach((id, i) => { this.idToBlockCol[id] = [Math.floor(i / 3), i % 3]; });
     this.midiTx = [];
+    this.midiRxBase = 0;
+    this.midiRxLen = 0;
     this.ledShift = 0; this.ledShiftCnt = 0; this.ledWord = 0x4b;
     this.scratch = new Uint8Array(4);
     this.scratchDV = new DataView(this.scratch.buffer);
@@ -545,6 +547,36 @@ export class TD3Board {
     }
   }
 
+  // ---------- DIN MIDI IN (USART0 RX -> DMA channel 2 circular buffer) ----------
+  // Firmware FUN_08009a94 configures DMA ch2 with paddr=0x40013824 (USART0 DATA),
+  // maddr=0x20000F80, 300-byte circular ring. FUN_08009d80 drains it by comparing
+  // 300 - DMA_CH2CNT against the software read index. Feed bytes here to simulate
+  // received DIN MIDI; they land in the ring and the next firmware main-loop pass
+  // parses them through FUN_08009b00 -> FUN_080061f0.
+  midiRx(data) {
+    const bytes = (typeof data === 'number') ? [data] : data;
+    if (!bytes || !this.dma || !this.dma.ch) return;
+    const ch = this.dma.ch.find((c) => c && c.paddr === 0x40013824) || this.dma.ch[2];
+    if (!ch || !(ch.ctl & 1)) return;
+    if (!this.midiRxBase || !this.midiRxLen) {
+      this.midiRxLen = ch.cnt || 300;
+      this.midiRxBase = ch.maddr >>> 0;
+    }
+    const base = this.midiRxBase >>> 0;
+    const len = this.midiRxLen;
+    for (const b of bytes) {
+      const byte = b & 0xff;
+      this.scratch[0] = byte;
+      this.e.mem_write(ch.maddr >>> 0, this.scratch.subarray(0, 1));
+      this.usart0.data = byte;
+      ch.maddr = (ch.maddr + 1) >>> 0;
+      let rem = ((ch.rem ?? len) - 1);
+      if (rem <= 0) { rem = len; ch.maddr = base; }
+      ch.rem = rem;
+      ch.cnt = rem; // guest-visible DMA_CH2CNT
+    }
+  }
+
   // ---------- DMA ----------
   dmaChBase(off) { return 0x08 + 0x14 * Math.floor((off - 0x08) / 0x14); }
   dmaRead(wa) {
@@ -770,6 +802,7 @@ export class TD3Board {
       insnTotal: this.insnTotal, pending: [...this.pending], scbRegs: this.scbRegs || {},
       regs, ram: b64(new Uint8Array(e.mem_read(0x20000000, 0x8000))),
       scanBlock: this.scanBlock, keys: Array.from(this.keys), midiTx: this.midiTx || [],
+      midiRxBase: this.midiRxBase, midiRxLen: this.midiRxLen,
     };
   }
 
@@ -788,6 +821,11 @@ export class TD3Board {
     this.insnTotal = st.insnTotal; this.pending = [...st.pending]; this.scbRegs = st.scbRegs;
     e.mem_write(0x20000000, un64(st.ram));
     if (st.scanBlock !== undefined) { this.scanBlock = st.scanBlock; this.keys = Uint8Array.from(st.keys); this.midiTx = st.midiTx || []; }
+    if (st.midiRxBase !== undefined) { this.midiRxBase = st.midiRxBase; this.midiRxLen = st.midiRxLen || 0; }
+    else if (this.dma && this.dma.ch && this.dma.ch[2] && this.dma.ch[2].paddr === 0x40013824) {
+      this.midiRxLen = this.dma.ch[2].cnt || 300;
+      this.midiRxBase = this.dma.ch[2].maddr >>> 0;
+    }
     for (const [r, v] of Object.entries(st.regs)) {
       try { e.reg_write_i32(uc['ARM_REG_' + r], v); } catch (_) {}
     }
