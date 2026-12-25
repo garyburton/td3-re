@@ -440,48 +440,64 @@ export class TD3Voice {
     const cutoffKnob = this._param.cutoff;
     const envMod = this._param.envelope;
     const isAccented = this._accentPin;
+    const resKnob = this._param.resonance;
 
     // Map cutoff knob (0..1) to frequency (30 Hz .. 12 kHz, exponential)
     const baseCutoff = 30 * Math.pow(400, cutoffKnob);
 
+    // Even with the ENVELOPE knob at 0 the real TD-3/303 resonance gives some
+    // cutoff motion (loopop: "resonance always has an envelope even though the
+    // envelope is all the way down").  Add a small resonance-dependent term.
+    const residualEnv = resKnob * resKnob * 0.75;
+
     // Envelope modulation depth
-    const envDepth = envMod * (isAccented ? 1.7 : 1.0);
+    const envDepth = (envMod + residualEnv) * (isAccented ? 1.7 : 1.0);
     const envAmount = this._env * envDepth;
 
     // Effective cutoff: base + envelope sweep up
-    // When env=1 and envDepth>0, cutoff sweeps high and decays to baseCutoff
-    const effectiveCutoff = clamp(baseCutoff * (1.0 + envAmount), 20, 18000);
+    const effectiveCutoff = clamp(baseCutoff * (1.0 + envAmount), 20, 16000);
+    this._effCutoff = effectiveCutoff;
 
-    // Pre-compute one-pole coefficient g
-    // g = 1 - exp(-2*pi * cutoff / sampleRate)
-    const g = 1 - Math.exp(-2 * Math.PI * effectiveCutoff / this.sampleRate);
+    // ---- Zero-delay-feedback (TPT) 4-pole ladder ----
+    // Each stage: v = g*(x - s); y = v + s; s = y + v  (trapezoidal one-pole).
+    // g = G/(1+G) with G = tan(pi*fc/fs) (pre-warped).  Solving the feedback
+    // loop x = input - k*tanh(y4) together with the four-stage chain
+    //   y4 = A*x + B,  A = g^4,  B = b*(g^3*s1 + g^2*s2 + g*s3 + s4), b = 1-g
+    // by a couple of fixed-point iterations keeps the resonant peak (and
+    // self-oscillation) at the cutoff frequency across the whole knob range,
+    // unlike a naive Euler cascade whose loop phase collapses near Nyquist.
+    const G = Math.tan(Math.PI * Math.min(effectiveCutoff, this.sampleRate * 0.45) / this.sampleRate);
+    const g = G / (1 + G);
     this._g = clamp(g, 1e-8, 0.99999);
 
-    // Resonance feedback amount
-    const resKnob = this._param.resonance;
-    // Map: at knob=0 → 0.0, at knob=1 → ~4.0 (self-oscillation threshold)
-    // Quadratic curve gives fine control at low settings, aggressive at high.
+    // Resonance feedback amount: knob 0 -> 0, knob 1 -> ~4 (self-oscillation
+    // threshold of the 4-stage ladder); accent adds a small boost.
     const resBase = resKnob * resKnob * 4.0;
-    // Accent adds a small boost (up to ~0.15 at zero resonance)
     const resBoost = isAccented ? 0.15 * (1.0 - resKnob * resKnob) : 0;
-    this._resAmount = clamp(resBase + resBoost, 0, 3.99);
+    const k = clamp(resBase + resBoost, 0, 3.98);
+    this._resAmount = k;
 
-    // 4-stage ladder with NEGATIVE feedback from stage 4.
-    // tanh on feedback prevents unbounded oscillation (self-limiting).
-    const fb = this._resAmount * Math.tanh(this._s4);
-    const x = input - fb;
+    const a = g, b = 1 - g;
+    const s1 = this._s1, s2 = this._s2, s3 = this._s3, s4 = this._s4;
+    const A = a * a * a * a;
+    const B = a * a * a * b * s1 + a * a * b * s2 + a * b * s3 + b * s4;
 
-    // Four one-pole stages (each: s += g * (x - s))
-    this._s1 += this._g * (x - this._s1);
-    this._s2 += this._g * (this._s1 - this._s2);
-    this._s3 += this._g * (this._s2 - this._s3);
-    this._s4 += this._g * (this._s3 - this._s4);
+    // Solve y4 = A*(input - k*tanh(y4)) + B (2 fixed-point iterations is plenty:
+    // A <= 1 and the tanh derivative is bounded)
+    let y4 = A * input + B;
+    for (let i = 0; i < 2; i++) y4 = A * (input - k * Math.tanh(y4)) + B;
+    const x0 = input - k * Math.tanh(y4);
+
+    const v1 = g * (x0 - s1), y1 = v1 + s1; this._s1 = y1 + v1;
+    const v2 = g * (y1 - s2), y2 = v2 + s2; this._s2 = y2 + v2;
+    const v3 = g * (y2 - s3), y3 = v3 + s3; this._s3 = y3 + v3;
+    const v4 = g * (y3 - s4), y4o = v4 + s4; this._s4 = y4o + v4;
 
     // Denormal prevention
-    if (Math.abs(this._s4) < 1e-12) { this._s4 = 0; }
+    if (Math.abs(this._s4) < 1e-12) this._s4 = 0;
 
     // Output from stage 3 for ~18 dB/oct (3-pole) rolloff
-    return this._s3;
+    return y3;
   }
 
   // -----------------------------------------------------------------------

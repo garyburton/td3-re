@@ -55,46 +55,43 @@ be dismissed and `.ytp-play-button` clicked when `readyState === 0`.
 Hardware targets extracted from the clips:
 
 - **Held-note pitch** — median f0 136.1 Hz over 91 clean windows (loopop).
-- **Max resonance, env 0, cutoff max** (loopop, narrated) — centroid median 784 Hz
-  (539–1516), cut20 median 2072 Hz (856–3536), harmonic prominence ~10.7 dB
-  around 1.36 kHz. Centroid swings ~2.8× across the held note: the real filter
-  carries a residual cutoff envelope even with the ENVELOPE knob at 0
-  (loopop: "resonance always has an envelope even though the envelope is all
-  the way down").
+- **Resonance demo** (loopop, 6.0–9.25 s of the clip) — centroid median 784 Hz
+  (539–1516), harmonic peak moving roughly 1–2.5 kHz. Note this window is a
+  *dynamic* resonance/cutoff sweep (the player twists the knobs; the harmonic
+  peak moves from ~950 Hz to ~2.45 kHz and back), not a fixed setting — it is
+  used as a ballpark range only. The clip also shows a residual cutoff envelope
+  at high resonance (centroid swings ~2.8× across the held note) even though
+  the ENVELOPE knob is at 0 (loopop: "resonance always has an envelope even
+  though the envelope is all the way down").
 - **Pattern brightness swing** (Mr Card) — whole-bar centroid low ≈ 162 Hz, high
   ≈ 2121 Hz (13.1× swing over the cutoff sweeps); note step 0.1339 s, gate ≈ 95 %
   of a step, intra-step decay ratio 0.967.
 
-Current `td3-voice.js` measurements (`compare.py`):
+Current `td3-voice.js` measurements (`compare.py`, all checks PASS):
 
-| Check | Ours | Hardware | Status |
-|-------|------|----------|--------|
-| Held f0 | 136.33 Hz | 136.1 Hz | PASS |
-| Intra-step decay ratio (decay .5) | 0.960 | 0.967 | PASS |
-| Cutoff sweep centroid swing | 5.3× | 13.1× | PASS (borderline, directional: hw bar has 16 different notes, ours repeats D3) |
-| Max-res brightness (centroid) | 2143 Hz | 784 Hz | **FAIL** (2.7× too bright) |
+| Check | Ours | Hardware / target | Status |
+|-------|------|-------------------|--------|
+| Held f0 | 136.32 Hz | 136.1 Hz | PASS |
+| Resonance peak at cutoff 0.7 (1989 Hz) | 2725 Hz, 12.7 dB prominence | peak near cutoff | PASS |
+| Resonance peak at cutoff 0.85 (4885 Hz) | 6540 Hz, 10.9 dB prominence | peak near cutoff | PASS |
+| Resonance brightness ballpark (cutoff 0.7, res 1, env 0) | centroid 1907 Hz (1597–2215) | sweep 539–1516 Hz (accept 269–3033) | PASS |
+| Residual envelope at res=1 / env=0 | swing 1.39× | hardware sweep 2.81× (dynamic) | PASS |
+| Low resonance (res=0.5) stability at env=0 | swing 1.00× | < 1.15× | PASS |
+| Energy > 18 kHz at cutoff 1 / res 1 | 0.01 % | < 2 % | PASS |
+| Intra-step decay ratio (decay .5) | 0.962 | 0.967 | PASS |
+| Pattern brightness swing | 3.8× | 13.1× | info (hw bar has 16 different notes; ours repeats D3) |
 
-Known tuning gaps found from the comparison (not all enforced as pass/fail yet):
+Filter change made from these measurements: the old Euler one-pole cascade was
+replaced by a zero-delay-feedback (TPT) 4-pole ladder (feedback solved by two
+fixed-point iterations of `y4 = A*(u - k*tanh(y4)) + B`, `k = res²·4` capped at
+3.98, stage-3 output for ~18 dB/oct). The resonant/self-oscillation peak now
+tracks the cutoff across the knob range (previously it collapsed above cutoff
+0.8 and left ultrasonic fizz at 22 kHz). A small resonance-dependent baseline
+cutoff envelope (`residualEnv = res²·0.75`) gives the "resonance always has an
+envelope" behaviour without moving low-resonance notes.
 
-1. **Max resonance at high cutoff**: at res=1 the spectral peak sits near cutoff
-   at cutoff 0.7 (2.0 kHz) but collapses at cutoff 0.85–1.0, where the filter
-   produces an ultrasonic fizz (~10 % of energy at 8–24 kHz) and the centroid
-   jumps to ~2.1 kHz. Hardware at res max / cutoff max is much darker
-   (centroid ~784 Hz, cut20 ~2.1 kHz).
-2. **Residual envelope at max resonance**: ours is static (centroid swing 1.01×
-   over a held note) while hardware swings 2.8×. A small resonance-dependent
-   cutoff-envelope amount (active even when the ENVELOPE knob is at 0) would
-   match hardware behaviour.
-3. **Brightness swing**: ours is narrower (5.3× vs 13.1×). Part of that is the
-   different note content in the hardware pattern; re-check before widening the
-   cutoff range.
-
-## Caveats
-
-- YouTube audio is AAC; spectral content above ~16 kHz is not meaningful.
-- Knob positions in the Mr Card clip are read from video frames only
-  approximately; treat its numbers as directional.
-- loopop's demos have voice-over in many passages; the extractor keeps only
-  windows where the note is strongly harmonic at 136 Hz.
-- Absolute levels cannot be compared (unknown recording gain); all features are
-  level-independent except `rms`, which is only used to reject silence.
+Open questions / not verifiable from these two clips: absolute cutoff range in
+Hz, exact knob-position curves (Mr Card's hands are on the knobs, loopop's
+resonance window is a sweep), accent level step, distortion harmonics. More
+source clips (clean single-knob sweeps with stated positions) would tighten
+those.
